@@ -114,7 +114,7 @@ export default function CourseAvailabilityCard({
               {day}
             </p>
 
-            <p className="mt-1 text-sm text-[#68756F]">
+            <p className="mt-1 text-sm text-[var(--brand-text-muted)]">
               {formatTime(
                 groupStartTime,
                 isArabic
@@ -220,7 +220,7 @@ export default function CourseAvailabilityCard({
           {label}
         </h3>
 
-        <p className="mt-1 text-sm text-[#68756F]">
+        <p className="mt-1 text-sm text-[var(--brand-text-muted)]">
           {
             description
           }

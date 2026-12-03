@@ -44,28 +44,16 @@ export function PasswordToggle({
   }, []);
 
   const handleClick = () => {
+    onToggle();
+
     if (blinking) return;
-
-    const opening = !visible;
-
     setBlinking(true);
+    setTimeout(() => setBlinking(false), 500);
 
-    setTimeout(() => {
-      onToggle();
-
-      if (opening) {
-        setFlash(true);
-
-        setTimeout(() => {
-          setFlash(false);
-        }, 600);
-      }
-
-      setTimeout(() => {
-        setBlinking(false);
-      }, 300);
-
-    }, 220);
+    if (!visible) {
+      setFlash(true);
+      setTimeout(() => setFlash(false), 600);
+    }
   };
 
 

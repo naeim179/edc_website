@@ -352,7 +352,7 @@ export default function CourseDetailContent({
 
             <div className="absolute inset-x-0 bottom-0 p-6 text-white md:p-10">
               {course.category && (
-                <span className="mb-4 inline-flex rounded-full bg-white px-4 py-2 text-xs font-bold text-[#8A3F2A]">
+                <span className="mb-4 inline-flex rounded-full bg-[var(--brand-surface)] px-4 py-2 text-xs font-bold text-[var(--brand-text)]">
                   {course.category}
                 </span>
               )}
@@ -375,7 +375,7 @@ export default function CourseDetailContent({
             />
 
             {course.category && (
-              <span className="relative mb-4 inline-flex rounded-full bg-white px-4 py-2 text-xs font-bold text-[#8A3F2A]">
+              <span className="relative mb-4 inline-flex rounded-full bg-[var(--brand-surface)] px-4 py-2 text-xs font-bold text-[var(--brand-text)]">
                 {course.category}
               </span>
             )}
@@ -643,7 +643,7 @@ export default function CourseDetailContent({
                       (isArabic ? "مدرب الدورة" : "Course Instructor")}
                   </h3>
 
-                  <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-[#8A3F2A]">
+                  <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-[var(--brand-text)]">
                     {teacherProfile?.specialization && (
                       <span>{teacherProfile.specialization}</span>
                     )}
