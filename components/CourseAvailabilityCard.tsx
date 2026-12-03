@@ -128,10 +128,10 @@ export default function CourseAvailabilityCard({
           </div>
 
           <span
-            className={`inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-bold ${
+            className={`inline-flex w-fit items-center gap-2 rounded-full px-4 py-2 text-sm font-bold text-[var(--brand-text)] ${
               groupOpen
-                ? "bg-emerald-50 text-emerald-700"
-                : "bg-red-50 text-red-600"
+                ? "bg-[var(--brand-success-bg)]"
+                : "bg-[var(--brand-danger-bg)]"
             }`}
           >
             <span
