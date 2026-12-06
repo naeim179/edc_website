@@ -303,8 +303,8 @@ export default function StudentAccountActions({
               }
               className={
                 isBanned
-                  ? "rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-700"
-                  : "rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-white transition hover:bg-amber-600"
+                  ? "rounded-xl bg-[var(--brand-success-bg)] px-5 py-3 text-sm font-bold text-[var(--brand-success)] transition hover:underline"
+                  : "rounded-xl bg-[var(--brand-warning-bg)] px-5 py-3 text-sm font-bold text-[var(--brand-warning)] transition hover:underline"
               }
             >
               {isBanned

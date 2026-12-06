@@ -386,7 +386,7 @@ export default function CourseSchedulingFields({
                 : copy.groupTitle}
             </h2>
 
-            <p className="mt-2 max-w-2xl text-sm leading-7 text-white/70">
+            <p className="mt-2 max-w-2xl text-sm leading-7 text-white/90">
               {courseType ===
               "private"
                 ? copy.privateDescription
@@ -396,7 +396,7 @@ export default function CourseSchedulingFields({
 
           <label className="flex min-w-[210px] cursor-pointer items-center justify-between gap-4 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
             <span>
-              <span className="block text-xs text-white/60">
+              <span className="block text-xs text-white/90">
                 {
                   copy.registrationStatus
                 }
@@ -438,14 +438,12 @@ export default function CourseSchedulingFields({
 
       <div className="p-5 sm:p-7">
         {courseType === "group" && (
-          <div className="mb-6 rounded-2xl border border-[#DDE6E1] bg-[#F7FAF8] p-4">
+          <div className="mb-6 rounded-2xl border border-[#DDE6E1] bg-[var(--brand-bg)] p-4">
             <label
               htmlFor="max_students"
-              className="mb-2 block font-bold text-[#1B4B43]"
+              className="mb-2 block font-bold text-[var(--brand-ink)]"
             >
-              {isArabic
-                ? "الحد الأقصى لطلاب القروب"
-                : "Maximum group students"}
+              {copy.maxStudents}
             </label>
             <input
               id="max_students"
@@ -455,12 +453,10 @@ export default function CourseSchedulingFields({
               min={1}
               max={500}
               defaultValue={initialMaxStudents}
-              className="w-full rounded-xl border border-[#CEDBD5] bg-white px-4 py-3 text-[#17352F] outline-none focus:border-[#1B4B43]"
+              className="w-full rounded-xl border border-[#CEDBD5] bg-white px-4 py-3 text-[var(--brand-text)] outline-none focus:border-[#1B4B43]"
             />
-            <p className="mt-2 text-sm text-[#6D7B76]">
-              {isArabic
-                ? "يتوقف التسجيل تلقائياً عند الوصول إلى هذا العدد."
-                : "Registration closes automatically when this number is reached."}
+            <p className="mt-2 text-sm text-[var(--brand-text-muted)]">
+              {copy.maxStudentsHint}
             </p>
           </div>
         )}
@@ -470,20 +466,20 @@ export default function CourseSchedulingFields({
             <div>
               <div className="mb-3 flex items-center justify-between gap-4">
                 <div>
-                  <h3 className="font-bold text-[#25332F]">
+                  <h3 className="font-bold text-[var(--brand-text)]">
                     {
                       copy.weeklyDay
                     }
                   </h3>
 
-                  <p className="mt-1 text-sm text-[#7D8B86]">
+                  <p className="mt-1 text-sm text-[var(--brand-text-muted)]">
                     {
                       copy.groupDayHint
                     }
                   </p>
                 </div>
 
-                <span className="rounded-full bg-[#F1F6F4] px-3 py-1 text-xs font-bold text-[#1B4B43]">
+                <span className="rounded-full bg-[var(--brand-ink-soft)] px-3 py-1 text-xs font-bold text-[var(--brand-ink)]">
                   {
                     copy.oneSchedule
                   }
@@ -503,6 +499,7 @@ export default function CourseSchedulingFields({
                           day.value
                         }
                         type="button"
+                        aria-pressed={active}
                         onClick={() =>
                           setGroupDay(
                             day.value
@@ -511,7 +508,7 @@ export default function CourseSchedulingFields({
                         className={`rounded-2xl border px-3 py-4 text-center transition ${
                           active
                             ? "border-[#1B4B43] bg-[#1B4B43] text-white shadow-[0_10px_25px_rgba(27,75,67,0.18)]"
-                            : "border-[#E3EAE6] bg-[#FAFCFB] text-[#596762] hover:border-[#AFC7BE] hover:bg-[#F5F9F7]"
+                            : "border-[#E3EAE6] bg-[var(--brand-bg)] text-[var(--brand-text-muted)] hover:border-[#AFC7BE] hover:bg-[var(--brand-ink-soft)]"
                         }`}
                       >
                         <span className="block font-bold">
@@ -536,14 +533,14 @@ export default function CourseSchedulingFields({
             </div>
 
             <div className="grid gap-4 lg:grid-cols-[1fr_220px_220px] lg:items-end">
-              <div className="rounded-2xl border border-[#E3EAE6] bg-[#FAFCFB] p-4">
-                <p className="text-sm font-bold text-[#25332F]">
+              <div className="rounded-2xl border border-[#E3EAE6] bg-[var(--brand-bg)] p-4">
+                <p className="text-sm font-bold text-[var(--brand-text)]">
                   {
                     copy.currentSchedule
                   }
                 </p>
 
-                <p className="mt-2 text-lg font-bold text-[#1B4B43]">
+                <p className="mt-2 text-lg font-bold text-[var(--brand-ink)]">
                   {groupDay ==
                   null
                     ? copy.chooseDay
@@ -569,7 +566,7 @@ export default function CourseSchedulingFields({
               </div>
 
               <label>
-                <span className="mb-2 block text-sm font-bold text-[#25332F]">
+                <span className="mb-2 block text-sm font-bold text-[var(--brand-text)]">
                   {
                     copy.fromHour
                   }
@@ -590,12 +587,12 @@ export default function CourseSchedulingFields({
                         .value
                     )
                   }
-                  className="w-full rounded-2xl border border-[#DCE5E0] bg-white px-4 py-3 font-bold text-[#25332F] outline-none transition focus:border-[#1B4B43] focus:ring-4 focus:ring-[#1B4B43]/10"
+                  className="w-full rounded-2xl border border-[#DCE5E0] bg-white px-4 py-3 font-bold text-[var(--brand-text)] outline-none transition focus:border-[#1B4B43] focus:ring-4 focus:ring-[#1B4B43]/10"
                 />
               </label>
 
               <label>
-                <span className="mb-2 block text-sm font-bold text-[#25332F]">
+                <span className="mb-2 block text-sm font-bold text-[var(--brand-text)]">
                   {
                     copy.toHour
                   }
@@ -620,7 +617,7 @@ export default function CourseSchedulingFields({
                         .value
                     )
                   }
-                  className="w-full rounded-2xl border border-[#DCE5E0] bg-white px-4 py-3 font-bold text-[#25332F] outline-none transition focus:border-[#1B4B43] focus:ring-4 focus:ring-[#1B4B43]/10"
+                  className="w-full rounded-2xl border border-[#DCE5E0] bg-white px-4 py-3 font-bold text-[var(--brand-text)] outline-none transition focus:border-[#1B4B43] focus:ring-4 focus:ring-[#1B4B43]/10"
                 />
               </label>
             </div>
@@ -629,20 +626,20 @@ export default function CourseSchedulingFields({
           <div className="space-y-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <h3 className="text-lg font-bold text-[#25332F]">
+                <h3 className="text-lg font-bold text-[var(--brand-text)]">
                   {
                     copy.weeklyAvailability
                   }
                 </h3>
 
-                <p className="mt-1 text-sm leading-6 text-[#7D8B86]">
+                <p className="mt-1 text-sm leading-6 text-[var(--brand-text-muted)]">
                   {
                     copy.privateAvailabilityHint
                   }
                 </p>
               </div>
 
-              <div className="rounded-2xl bg-[#F7F3EC] px-4 py-2 text-sm font-bold text-[#8A633D]">
+              <div className="rounded-2xl bg-[var(--brand-warning-bg)] px-4 py-2 text-sm font-bold text-[var(--brand-warning)]">
                 {
                   privateSlots.length
                 }{" "}
@@ -683,17 +680,17 @@ export default function CourseSchedulingFields({
                       key={
                         day.value
                       }
-                      className="rounded-[22px] border border-[#E2E9E5] bg-[#FCFDFC] p-4 transition hover:border-[#C8D8D1]"
+                      className="rounded-[22px] border border-[#E2E9E5] bg-[var(--brand-surface)] p-4 transition hover:border-[#C8D8D1]"
                     >
                       <div className="mb-4 flex items-center justify-between">
                         <div>
-                          <p className="font-bold text-[#25332F]">
+                          <p className="font-bold text-[var(--brand-text)]">
                             {
                               day.label
                             }
                           </p>
 
-                          <p className="mt-0.5 text-xs text-[#8A9792]">
+                          <p className="mt-0.5 text-xs text-[var(--brand-text-muted)]">
                             {slots.length
                               ? `${slots.length} ${
                                   slots.length ===
@@ -731,7 +728,7 @@ export default function CourseSchedulingFields({
                                     slot.end_time
                                   )
                                 }
-                                className="group flex w-full items-center justify-between rounded-xl border border-[#D6E2DD] bg-white px-3 py-2.5 text-sm font-bold text-[#1B4B43] transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+                                className="group flex w-full items-center justify-between rounded-xl border border-[#D6E2DD] bg-white px-3 py-2.5 text-sm font-bold text-[var(--brand-ink)] transition hover:border-red-200 hover:bg-[var(--brand-danger-bg)] hover:text-[var(--brand-danger)]"
                               >
                                 <span>
                                   {formatTime(
@@ -756,7 +753,7 @@ export default function CourseSchedulingFields({
 
                       <div className="grid grid-cols-2 gap-2">
                         <label>
-                          <span className="mb-1 block text-xs font-bold text-[#7D8B86]">
+                          <span className="mb-1 block text-xs font-bold text-[var(--brand-text-muted)]">
                             {
                               copy.from
                             }
@@ -783,7 +780,7 @@ export default function CourseSchedulingFields({
                         </label>
 
                         <label>
-                          <span className="mb-1 block text-xs font-bold text-[#7D8B86]">
+                          <span className="mb-1 block text-xs font-bold text-[var(--brand-text-muted)]">
                             {
                               copy.to
                             }

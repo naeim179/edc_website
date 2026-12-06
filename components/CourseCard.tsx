@@ -105,6 +105,7 @@ export default function CourseCard({
     >
       <Link
         href={`/courses/${id}`}
+        aria-label={title}
         className="relative block aspect-[4/3] overflow-hidden"
       >
         <CourseCover

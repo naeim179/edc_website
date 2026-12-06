@@ -245,7 +245,7 @@ export default function MyCoursesContent({
                 }`}
               >
                 {tab.label}{" "}
-                <span className="opacity-70">
+                <span>
                   ({tab.count})
                 </span>
               </button>

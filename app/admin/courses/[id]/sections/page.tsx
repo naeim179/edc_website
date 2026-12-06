@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { translations } from "@/lib/i18n";
+import { getServerLanguage } from "@/lib/i18n/server";
 import AppShell from "@/components/AppShell";
 import SectionForm from "@/components/admin/SectionForm";
 import {
@@ -14,6 +16,8 @@ export default async function SectionsPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const language = await getServerLanguage();
+  const copy = translations[language].admin;
 
   const allowed = await canManageCourse(id);
 
@@ -63,26 +67,26 @@ export default async function SectionsPage({
 
       <div
         className="max-w-6xl mx-auto w-full space-y-6"
-        dir="rtl"
+        dir={language === "ar" ? "rtl" : "ltr"}
       >
 
 
-        <section className="bg-gradient-to-l from-[#124b8a] to-[#1f5aa6] rounded-[28px] text-white p-8 shadow-sm">
+        <section className="yw-page-banner rounded-[28px] bg-[var(--brand-surface)] p-8 text-[var(--brand-text)]">
 
           <Link
             href={`/admin/courses/${id}/edit`}
-            className="text-sm text-blue-100 font-bold hover:text-white"
+            className="text-sm font-bold text-[var(--brand-ink)] underline underline-offset-4"
           >
-            العودة للدورة
+            {copy.backToCourse}
           </Link>
 
 
           <h1 className="text-3xl font-bold mt-5">
-            محتوى الدورة
+            {copy.courseContent}
           </h1>
 
 
-          <p className="mt-2 text-blue-100">
+          <p className="mt-2 text-[var(--brand-text-muted)]">
             {course.title}
           </p>
 
@@ -129,12 +133,12 @@ export default async function SectionsPage({
 
                   <div className="flex justify-between items-start">
 
-                    <span className="px-3 py-1 rounded-full bg-blue-50 text-[#124b8a] text-xs font-bold">
-                      قسم {section.order_index}
+                    <span className="px-3 py-1 rounded-full bg-[var(--brand-ink-soft)] text-[var(--brand-ink)] text-xs font-bold">
+                      {copy.section} {section.order_index}
                     </span>
 
 
-                    <h2 className="font-bold text-lg text-slate-800 text-right">
+                    <h2 className="font-bold text-lg text-slate-800 text-start">
                       {section.title}
                     </h2>
 
@@ -149,15 +153,16 @@ export default async function SectionsPage({
 
                     <div>
 
-                      <label className="block text-sm font-bold text-slate-600 mb-2">
-                        اسم القسم
+                      <label htmlFor={`section-name-${section.id}`} className="block text-sm font-bold text-slate-600 mb-2">
+                        {copy.sectionName}
                       </label>
 
 
                       <input
+                        id={`section-name-${section.id}`}
                         name="title"
                         defaultValue={section.title}
-                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-right"
+                        className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-start"
                         required
                       />
 
@@ -167,12 +172,13 @@ export default async function SectionsPage({
 
                     <div>
 
-                      <label className="block text-sm font-bold text-slate-600 mb-2">
-                        ترتيب القسم
+                      <label htmlFor={`section-order-${section.id}`} className="block text-sm font-bold text-slate-600 mb-2">
+                        {copy.sectionOrder}
                       </label>
 
 
                       <input
+                        id={`section-order-${section.id}`}
                         name="order_index"
                         type="number"
                         min="1"
@@ -189,7 +195,7 @@ export default async function SectionsPage({
                       type="submit"
                       className="w-full bg-[#124b8a] hover:bg-[#0d3b6e] text-white py-3 rounded-xl font-bold transition"
                     >
-                      حفظ التعديل
+                      {copy.saveChanges}
                     </button>
 
 
@@ -201,18 +207,18 @@ export default async function SectionsPage({
 
                     <Link
                       href={`/admin/courses/${id}/sections/${section.id}/lessons`}
-                      className="flex-1 text-center bg-emerald-50 hover:bg-emerald-100 text-[#087a54] py-3 rounded-xl font-bold"
+                      className="flex-1 text-center bg-[var(--brand-success-bg)] text-[var(--brand-success)] hover:underline py-3 rounded-xl font-bold"
                     >
-                      إدارة الدروس
+                      {copy.manageLessons}
                     </Link>
 
 
                     <form action={deleteAction}>
                       <button
                         type="submit"
-                        className="px-5 bg-red-50 hover:bg-red-100 text-red-600 rounded-xl font-bold"
+                        className="px-5 bg-[var(--brand-danger-bg)] text-[var(--brand-danger)] hover:underline rounded-xl font-bold"
                       >
-                        حذف
+                        {copy.delete}
                       </button>
                     </form>
 
@@ -231,7 +237,7 @@ export default async function SectionsPage({
         ) : (
 
           <div className="bg-white rounded-2xl border p-10 text-center text-slate-500">
-            لا توجد أقسام بعد.
+            {copy.noSections}
           </div>
 
         )}

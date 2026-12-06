@@ -258,7 +258,7 @@ export default function PrivateSchedulePicker({
     >
       <Link
         href={`/courses/${courseId}`}
-        className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-[#66736E] transition hover:text-[#1B4B43]"
+        className="mb-5 inline-flex items-center gap-2 text-sm font-bold text-[#66736E] transition hover:text-[var(--brand-ink)]"
       >
         ←{" "}
         {
@@ -323,11 +323,11 @@ export default function PrivateSchedulePicker({
               >
                 <div className="flex items-center justify-between gap-3">
                   <div>
-                    <h2 className="text-lg font-bold text-[#24332E]">
+                    <h2 className="text-lg font-bold text-[var(--brand-text)]">
                       {day}
                     </h2>
 
-                    <p className="mt-1 text-sm text-[#89958F]">
+                    <p className="mt-1 text-sm text-[var(--brand-text-muted)]">
                       {daySlots.length
                         ? `${daySlots.length} ${
                             daySlots.length ===
@@ -372,17 +372,17 @@ export default function PrivateSchedulePicker({
                             }
                             className={`group relative rounded-2xl border px-5 py-4 text-start transition ${
                               active
-                                ? "border-[#1B4B43] bg-[#EEF5F2] shadow-[0_12px_28px_rgba(27,75,67,0.10)] ring-2 ring-[#1B4B43]/10"
-                                : "border-[#E1E9E5] bg-[#FCFDFC] hover:border-[#ABC8BD] hover:bg-[#F7FAF8]"
+                                ? "border-[#1B4B43] bg-[var(--brand-ink-soft)] shadow-[0_12px_28px_rgba(27,75,67,0.10)] ring-2 ring-[#1B4B43]/10"
+                                : "border-[#E1E9E5] bg-[var(--brand-surface)] hover:border-[#ABC8BD] hover:bg-[var(--brand-bg)]"
                             }`}
                           >
-                            <span className="block text-xs font-bold text-[#89958F]">
+                            <span className="block text-xs font-bold text-[var(--brand-text-muted)]">
                               {
                                 copy.period
                               }
                             </span>
 
-                            <span className="mt-2 block text-lg font-bold text-[#1B4B43]">
+                            <span className="mt-2 block text-lg font-bold text-[var(--brand-ink)]">
                               {formatTime(
                                 slot.start_time,
                                 isArabic
@@ -411,7 +411,7 @@ export default function PrivateSchedulePicker({
                     )}
                   </div>
                 ) : (
-                  <div className="mt-4 rounded-2xl bg-[#F7F9F8] px-4 py-5 text-sm text-[#9AA59F]">
+                  <div className="mt-4 rounded-2xl bg-[var(--brand-bg)] px-4 py-5 text-sm text-[var(--brand-text-muted)]">
                     {
                       copy.unavailable
                     }
@@ -424,13 +424,13 @@ export default function PrivateSchedulePicker({
 
         <aside className="rounded-[26px] border border-[#E1E9E5] bg-white p-5 shadow-[0_18px_45px_rgba(27,75,67,0.07)] lg:sticky lg:top-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-bold text-[#24332E]">
+            <h2 className="font-bold text-[var(--brand-text)]">
               {
                 copy.selectedSchedule
               }
             </h2>
 
-            <span className="rounded-full bg-[#F3F6F4] px-3 py-1 text-xs font-bold text-[#1B4B43]">
+            <span className="rounded-full bg-[#F3F6F4] px-3 py-1 text-xs font-bold text-[var(--brand-ink)]">
               {
                 selected.length
               }{" "}
@@ -459,7 +459,7 @@ export default function PrivateSchedulePicker({
                         1}
                     </p>
 
-                    <p className="mt-1 font-bold text-[#24332E]">
+                    <p className="mt-1 font-bold text-[var(--brand-text)]">
                       {
                         DAYS[
                           slot

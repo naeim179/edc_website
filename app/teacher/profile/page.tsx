@@ -1,3 +1,5 @@
+import { translations } from "@/lib/i18n";
+import { getServerLanguage } from "@/lib/i18n/server";
 import AppShell from "@/components/AppShell";
 import { createClient } from "@/lib/supabase/server";
 import { requireTeacher } from "@/lib/auth/require-teacher";
@@ -6,6 +8,7 @@ import TeacherProfileForm from "./TeacherProfileForm";
 
 export default async function TeacherProfilePage(){
 
+  const language = await getServerLanguage();
   const user =
     await requireTeacher();
 
@@ -37,11 +40,11 @@ export default async function TeacherProfilePage(){
 
       <div
         className="max-w-4xl mx-auto p-6"
-        dir="rtl"
+        dir={language === "ar" ? "rtl" : "ltr"}
       >
 
         <h1 className="text-2xl font-bold mb-6">
-          الملف الشخصي للمدرس
+          {translations[language].sidebar.teacherProfile}
         </h1>
 
 

@@ -6,6 +6,7 @@ import {
   useTransition,
   type FormEvent,
 } from "react";
+import { useLanguage } from "@/components/LanguageProvider";
 import { useRouter } from "next/navigation";
 import { createSection } from "@/app/actions/admin-sections";
 
@@ -15,6 +16,8 @@ export default function SectionForm({
   courseId: string;
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
+  const copy = t.sectionForm;
 
   const formRef =
     useRef<HTMLFormElement>(null);
@@ -23,7 +26,7 @@ export default function SectionForm({
     useTransition();
 
   const [message, setMessage] =
-    useState<string | null>(null);
+    useState<"titleRequired" | "createFailed" | "added" | null>(null);
 
   const [success, setSuccess] =
     useState(false);
@@ -53,14 +56,9 @@ export default function SectionForm({
 
           router.refresh();
         }
-      } catch (error) {
+      } catch {
         setSuccess(false);
-
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "حدث خطأ غير متوقع."
-        );
+        setMessage("createFailed");
       }
     });
   }
@@ -69,20 +67,20 @@ export default function SectionForm({
     <form
       ref={formRef}
       onSubmit={handleSubmit}
-      className="bg-[var(--brand-surface)] rounded-xl border p-5 space-y-4 text-right"
+      className="bg-[var(--brand-surface)] rounded-xl border p-5 space-y-4 text-start"
     >
       <div>
         <label
           htmlFor="section-title"
           className="block mb-2 font-bold text-[var(--brand-text)]"
         >
-          اسم القسم
+          {t.admin.sectionName}
         </label>
 
         <input
           id="section-title"
           name="title"
-          placeholder="مثال: المقدمة"
+          placeholder={copy.example}
           className="w-full border rounded-lg p-3"
           required
           disabled={isPending}
@@ -90,18 +88,19 @@ export default function SectionForm({
       </div>
 
       <p className="text-sm text-[var(--brand-text-muted)]">
-        سيتم تحديد ترتيب القسم تلقائيًا.
+        {copy.automaticOrder}
       </p>
 
       {message && (
         <div
+          role={success ? "status" : "alert"}
           className={`rounded-xl px-4 py-3 text-sm font-bold ${
             success
-              ? "bg-emerald-50 text-emerald-700"
-              : "bg-red-50 text-red-600"
+              ? "bg-[var(--brand-success-bg)] text-[var(--brand-success)]"
+              : "bg-[var(--brand-danger-bg)] text-[var(--brand-danger)]"
           }`}
         >
-          {message}
+          {copy[message]}
         </div>
       )}
 
@@ -110,9 +109,7 @@ export default function SectionForm({
         disabled={isPending}
         className="bg-[#087a54] text-white px-5 py-3 rounded-lg font-bold disabled:opacity-50"
       >
-        {isPending
-          ? "جارٍ الإضافة..."
-          : "إضافة قسم"}
+        {isPending ? copy.adding : copy.add}
       </button>
     </form>
   );

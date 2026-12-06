@@ -4,18 +4,12 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { canManageCourse } from "@/lib/auth/can-manage-course";
 
-type CreatedSection = {
-  id: string;
-  title: string;
-  order_index: number;
-};
-
 export async function createSection(
   courseId: string,
   formData: FormData
 ): Promise<{
   success: boolean;
-  message: string;
+  message: "titleRequired" | "createFailed" | "added";
 }> {
   const allowed = await canManageCourse(courseId);
 
@@ -32,11 +26,11 @@ export async function createSection(
   if (!title) {
     return {
       success: false,
-      message: "اسم القسم مطلوب.",
+      message: "titleRequired",
     };
   }
 
-  const { data, error } = await supabase.rpc(
+  const { error } = await supabase.rpc(
     "admin_create_section",
     {
       p_course_id: courseId,
@@ -45,14 +39,12 @@ export async function createSection(
   );
 
   if (error) {
+    console.error("Could not create section", error);
     return {
       success: false,
-      message: `تعذر إضافة القسم: ${error.message}`,
+      message: "createFailed",
     };
   }
-
-  const createdSection =
-    data as CreatedSection | null;
 
   revalidatePath(
     `/admin/courses/${courseId}/sections`
@@ -60,11 +52,7 @@ export async function createSection(
 
   return {
     success: true,
-    message: `تمت إضافة "${
-      createdSection?.title ?? title
-    }" بالترتيب ${
-      createdSection?.order_index ?? ""
-    }.`,
+    message: "added",
   };
 }
 

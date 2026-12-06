@@ -8,6 +8,7 @@ import {
   useRouter,
 } from "next/navigation";
 
+import { useLanguage } from "@/components/LanguageProvider";
 import {
   startConversation,
 } from "@/app/actions/chat";
@@ -21,8 +22,9 @@ type Props = {
 export default function ContactTeacherButton({
   courseId,
 }: Props) {
-  const router =
-    useRouter();
+  const router = useRouter();
+  const { t } = useLanguage();
+  const copy = t.studentCourseActions;
 
   const [
     loading,
@@ -32,15 +34,13 @@ export default function ContactTeacherButton({
   const [
     error,
     setError,
-  ] = useState<string | null>(
-    null
-  );
+  ] = useState(false);
 
 
   async function handleClick() {
     try {
       setLoading(true);
-      setError(null);
+      setError(false);
 
       const conversationId =
         await startConversation(
@@ -50,14 +50,8 @@ export default function ContactTeacherButton({
       router.push(
         `/messages/${conversationId}`
       );
-    } catch (error) {
-      console.error(error);
-
-      setError(
-        error instanceof Error
-          ? error.message
-          : "تعذر فتح المحادثة"
-      );
+    } catch {
+      setError(true);
     } finally {
       setLoading(false);
     }
@@ -76,14 +70,12 @@ export default function ContactTeacherButton({
           💬
         </span>
 
-        {loading
-          ? "جارٍ فتح المحادثة..."
-          : "تواصل مع المدرس"}
+        {loading ? copy.openingChat : copy.contactTeacher}
       </button>
 
       {error && (
-        <p className="text-xs font-medium text-red-600">
-          {error}
+        <p role="alert" className="text-xs font-medium text-[var(--brand-danger)]">
+          {copy.openChatFailed}
         </p>
       )}
     </div>

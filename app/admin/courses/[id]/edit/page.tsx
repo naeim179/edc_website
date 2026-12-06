@@ -1,3 +1,5 @@
+import { translations } from "@/lib/i18n";
+import { getServerLanguage } from "@/lib/i18n/server";
 import AppShell from "@/components/AppShell";
 import CourseForm from "@/components/admin/CourseForm";
 import { requireAdmin } from "@/lib/auth/require-admin";
@@ -11,6 +13,7 @@ export default async function EditCoursePage({
   await requireAdmin();
 
   const { id } = await params;
+  const language = await getServerLanguage();
 
   const supabase = await createClient();
 
@@ -75,8 +78,8 @@ export default async function EditCoursePage({
   return (
     <AppShell>
       <div className="max-w-4xl mx-auto w-full space-y-6">
-        <h1 className="text-2xl font-bold text-right">
-          تعديل الدورة
+        <h1 className="text-2xl font-bold text-start">
+          {translations[language].courseForm.editHeading}
         </h1>
 
         <CourseForm

@@ -419,7 +419,7 @@ export default function SubscriptionCheckout({
       <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start">
         <section className="min-w-0 rounded-[26px] border border-[#E8E1D4] bg-white p-5 sm:p-7">
           <div className="border-b border-[#F0EBE1] pb-6">
-            <p className="text-xs font-bold text-[#C9704A]">
+            <p className="text-xs font-bold text-[var(--brand-warning)]">
               {courseType === "private"
                 ? (isArabic ? "دورة خاصة" : "Private 1-to-1 course")
                 : (isArabic ? "دورة جماعية" : "Group course")}

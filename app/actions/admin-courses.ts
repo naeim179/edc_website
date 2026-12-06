@@ -4,7 +4,16 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import { requirePermission } from "@/lib/auth/admin-access";
+import type { en } from "@/lib/i18n/en";
 import { createAdminClient } from "@/lib/supabase/admin";
+
+export type CourseValidationKey = keyof typeof en.courseForm.errors;
+
+class CourseValidationError extends Error {
+  constructor(readonly key: CourseValidationKey) {
+    super(key);
+  }
+}
 
 type CourseType =
   | "group"
@@ -33,9 +42,7 @@ function getMaxStudents(
     value < 1 ||
     value > 500
   ) {
-    throw new Error(
-      "الحد الأقصى لطلاب القروب يجب أن يكون بين 1 و500"
-    );
+    throw new CourseValidationError("studentLimit");
   }
 
   return value;
@@ -62,18 +69,14 @@ function getDiscount(
     !Number.isFinite(discountValue) ||
     discountValue < 0
   ) {
-    throw new Error(
-      "قيمة الخصم غير صحيحة"
-    );
+    throw new CourseValidationError("discountValue");
   }
 
   if (
     discountType === "percentage" &&
     discountValue > 100
   ) {
-    throw new Error(
-      "نسبة الخصم لا يمكن أن تتجاوز 100%"
-    );
+    throw new CourseValidationError("discountPercentage");
   }
 
   return {
@@ -104,15 +107,11 @@ function parsePrivateSlots(
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error(
-      "قائمة مواعيد الـ Private غير صحيحة"
-    );
+    throw new CourseValidationError("privateSlots");
   }
 
   if (!Array.isArray(parsed)) {
-    throw new Error(
-      "قائمة مواعيد الـ Private غير صحيحة"
-    );
+    throw new CourseValidationError("privateSlots");
   }
 
   const unique =
@@ -126,9 +125,7 @@ function parsePrivateSlots(
       !value ||
       typeof value !== "object"
     ) {
-      throw new Error(
-        "أحد مواعيد الـ Private غير صحيح"
-      );
+      throw new CourseValidationError("privateSlots");
     }
 
     const item =
@@ -158,9 +155,7 @@ function parsePrivateSlots(
       !validTime(endTime) ||
       endTime <= startTime
     ) {
-      throw new Error(
-        "أحد مواعيد الـ Private غير صحيح"
-      );
+      throw new CourseValidationError("privateSlots");
     }
 
     unique.set(
@@ -174,9 +169,7 @@ function parsePrivateSlots(
   }
 
   if (unique.size > 100) {
-    throw new Error(
-      "عدد المواعيد كبير جداً"
-    );
+    throw new CourseValidationError("privateSlotLimit");
   }
 
   return Array.from(
@@ -237,9 +230,7 @@ function getSchedule(
         !validGroupTime
       )
     ) {
-      throw new Error(
-        "حدّد يوم الدورة الجماعية ووقت بدايتها ونهايتها قبل إتاحة التسجيل"
-      );
+      throw new CourseValidationError("groupSchedule");
     }
 
     return {
@@ -271,9 +262,7 @@ function getSchedule(
     isPublished &&
     privateSlots.length === 0
   ) {
-    throw new Error(
-      "أضف موعداً واحداً على الأقل للـ Private قبل فتح التسجيل"
-    );
+    throw new CourseValidationError("privateSchedule");
   }
 
   return {
@@ -341,7 +330,22 @@ async function savePrivateSlots(
   }
 }
 
-export async function createCourse(
+export async function saveCourse(courseId: string | null, formData: FormData) {
+  try {
+    if (courseId === null) {
+      await createCourse(formData);
+    } else {
+      await updateCourse(courseId, formData);
+    }
+  } catch (error) {
+    if (error instanceof CourseValidationError) {
+      return { error: error.key };
+    }
+    throw error;
+  }
+}
+
+async function createCourse(
   formData: FormData
 ) {
   await requirePermission(
@@ -383,9 +387,7 @@ export async function createCourse(
     courseTypeRaw !== "group" &&
     courseTypeRaw !== "private"
   ) {
-    throw new Error(
-      "اختر نوع الدورة"
-    );
+    throw new CourseValidationError("courseType");
   }
 
   const courseType:
@@ -418,9 +420,7 @@ export async function createCourse(
     ) === "on";
 
   if (!title) {
-    throw new Error(
-      "اسم الدورة مطلوب"
-    );
+    throw new CourseValidationError("title");
   }
 
   if (
@@ -431,9 +431,7 @@ export async function createCourse(
       deliveryType
     )
   ) {
-    throw new Error(
-      "اختر نوع المحتوى"
-    );
+    throw new CourseValidationError("deliveryType");
   }
 
   if (
@@ -442,9 +440,7 @@ export async function createCourse(
     ) ||
     coursePrice < 0
   ) {
-    throw new Error(
-      "السعر غير صحيح"
-    );
+    throw new CourseValidationError("price");
   }
 
   const {
@@ -460,9 +456,7 @@ export async function createCourse(
     discountValue >
       coursePrice
   ) {
-    throw new Error(
-      "الخصم لا يمكن أن يكون أكبر من سعر الدورة"
-    );
+    throw new CourseValidationError("discountExceedsPrice");
   }
 
   const schedule =
@@ -601,7 +595,7 @@ export async function deleteCourse(
   );
 }
 
-export async function updateCourse(
+async function updateCourse(
   courseId: string,
   formData: FormData
 ) {
@@ -693,9 +687,7 @@ export async function updateCourse(
     ) === "on";
 
   if (!title) {
-    throw new Error(
-      "اسم الدورة مطلوب"
-    );
+    throw new CourseValidationError("title");
   }
 
   if (
@@ -706,9 +698,7 @@ export async function updateCourse(
       deliveryType
     )
   ) {
-    throw new Error(
-      "اختر نوع المحتوى"
-    );
+    throw new CourseValidationError("deliveryType");
   }
 
   if (
@@ -717,9 +707,7 @@ export async function updateCourse(
     ) ||
     coursePrice < 0
   ) {
-    throw new Error(
-      "السعر غير صحيح"
-    );
+    throw new CourseValidationError("price");
   }
 
   const {
@@ -735,9 +723,7 @@ export async function updateCourse(
     discountValue >
       coursePrice
   ) {
-    throw new Error(
-      "الخصم لا يمكن أن يكون أكبر من سعر الدورة"
-    );
+    throw new CourseValidationError("discountExceedsPrice");
   }
 
   const schedule =

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useLanguage } from "@/components/LanguageProvider";
 import { useRouter } from "next/navigation";
 import {
   enrollInCourse,
@@ -13,22 +14,20 @@ export default function EnrollButton({
   courseId: string;
 }) {
   const router = useRouter();
+  const { t } = useLanguage();
+  const copy = t.studentCourseActions;
   const [loading, setLoading] = useState(false);
   const [checking, setChecking] = useState(true);
   const [enrolled, setEnrolled] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState<"alreadyEnrolled" | "enrolledSuccessfully" | "checkFailed" | "enrollFailed" | null>(null);
 
   useEffect(() => {
     async function checkStatus() {
       try {
         const status = await checkEnrollmentStatus(courseId);
         setEnrolled(status);
-      } catch (error) {
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "حدث خطأ غير متوقع"
-        );
+      } catch {
+        setMessage("checkFailed");
       } finally {
         setChecking(false);
       }
@@ -40,7 +39,7 @@ export default function EnrollButton({
   async function handleEnroll() {
     try {
       setLoading(true);
-      setMessage("");
+      setMessage(null);
 
       const result = await enrollInCourse(
         courseId
@@ -50,16 +49,12 @@ export default function EnrollButton({
       router.refresh();
 
       if (result.alreadyEnrolled) {
-        setMessage("أنت مسجل في هذه الدورة مسبقًا");
+        setMessage("alreadyEnrolled");
       } else {
-        setMessage("تم التسجيل في الدورة بنجاح");
+        setMessage("enrolledSuccessfully");
       }
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "حدث خطأ غير متوقع"
-      );
+    } catch {
+      setMessage("enrollFailed");
     } finally {
       setLoading(false);
     }
@@ -68,7 +63,7 @@ export default function EnrollButton({
   if (checking) {
     return (
       <p className="mt-4 text-sm text-slate-500">
-        جارٍ التحقق...
+        {copy.checking}
       </p>
     );
   }
@@ -80,16 +75,12 @@ export default function EnrollButton({
         disabled={loading || enrolled}
         className="px-6 py-3 bg-[#087a54] hover:bg-[#066b49] disabled:opacity-50 text-white font-bold rounded-xl transition-all"
       >
-        {loading
-          ? "جارٍ التسجيل..."
-          : enrolled
-          ? "أنت مسجل في الدورة"
-          : "التسجيل في الدورة"}
+        {loading ? copy.enrolling : enrolled ? copy.enrolled : copy.enroll}
       </button>
 
       {message && (
-        <p className="text-sm text-slate-600">
-          {message}
+        <p role="status" className="text-sm text-slate-600">
+          {copy[message]}
         </p>
       )}
     </div>

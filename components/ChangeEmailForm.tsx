@@ -66,15 +66,15 @@ export default function ChangeEmailForm() {
       dir={isArabic ? "rtl" : "ltr"}
     >
       <h1 className="mb-3 text-center text-2xl font-bold text-slate-800">
-        تغيير البريد الإلكتروني
+        {t.auth.changeEmail}
       </h1>
 
       <p className="mb-8 text-center text-slate-500">
-        أدخل البريد الجديد لتحديث حسابك
+        {t.auth.enterNewEmail}
       </p>
 
       {error && (
-        <div className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-600">
+        <div className="mb-4 rounded-xl border border-[var(--brand-danger-bg)] bg-[var(--brand-danger-bg)] p-3 text-sm text-[var(--brand-danger)]">
           {error}
         </div>
       )}
@@ -89,6 +89,7 @@ export default function ChangeEmailForm() {
         <form onSubmit={handleSubmit} className="space-y-5">
           <input
             type="email"
+            aria-label={t.auth.enterNewEmail}
             placeholder="new@email.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -115,9 +116,9 @@ export default function ChangeEmailForm() {
 
           <Link
             href="/profile"
-            className="block w-full rounded-xl border border-slate-200 bg-white py-3 text-center font-bold text-[#124b8a] transition-colors hover:bg-slate-50"
+            className="block w-full rounded-xl border border-slate-200 bg-white py-3 text-center font-bold text-[var(--brand-ink)] transition-colors hover:bg-slate-50"
           >
-            العودة للملف الشخصي
+            {t.auth.backProfile}
           </Link>
         </div>
       )}
@@ -125,9 +126,9 @@ export default function ChangeEmailForm() {
       {!sent && (
         <Link
           href="/profile"
-          className="mt-6 block text-center font-bold text-[#124b8a] hover:underline"
+          className="mt-6 block text-center font-bold text-[var(--brand-ink)] hover:underline"
         >
-          العودة للملف الشخصي
+          {t.auth.backProfile}
         </Link>
       )}
     </div>

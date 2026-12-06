@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useId, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
   EyeIcon,
@@ -52,6 +53,13 @@ function saveTheme(theme: AppTheme) {
 
 export default function DisplaySettings() {
   const { language, changeLanguage } = useLanguage();
+  const router = useRouter();
+
+  function selectLanguage(next: typeof language) {
+    if (language === next) return;
+    changeLanguage(next);
+    router.refresh();
+  }
 
   const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<AppTheme>("dark");
@@ -172,7 +180,7 @@ export default function DisplaySettings() {
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => changeLanguage("ar")}
+              onClick={() => selectLanguage("ar")}
               aria-pressed={language === "ar"}
               className={segment(language === "ar")}
               style={
@@ -189,7 +197,7 @@ export default function DisplaySettings() {
 
             <button
               type="button"
-              onClick={() => changeLanguage("en")}
+              onClick={() => selectLanguage("en")}
               aria-pressed={language === "en"}
               className={segment(language === "en")}
               style={

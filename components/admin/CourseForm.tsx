@@ -3,11 +3,9 @@
 import ImageUploader from "@/components/ui/ImageUploader";
 import CourseSchedulingFields from "@/components/admin/CourseSchedulingFields";
 
-import { useState } from "react";
-import {
-  createCourse,
-  updateCourse,
-} from "@/app/actions/admin-courses";
+import { useRef, useState, useTransition, type FormEvent } from "react";
+import { useLanguage } from "@/components/LanguageProvider";
+import { saveCourse, type CourseValidationKey } from "@/app/actions/admin-courses";
 
 type Course = {
   id: string;
@@ -43,7 +41,12 @@ export default function CourseForm({
 }: {
   course?: Course;
 }) {
+  const { language, t } = useLanguage();
+  const copy = t.courseForm;
   const isEditing = Boolean(course);
+  const submitting = useRef(false);
+  const [isPending, startTransition] = useTransition();
+  const [validationError, setValidationError] = useState<CourseValidationKey | null>(null);
 
   const [isFree, setIsFree] = useState(
     course?.is_free ?? false
@@ -65,7 +68,9 @@ export default function CourseForm({
     course?.discount_value ?? 0
   );
 
-  const price = course?.price ?? 0;
+  const [imageUrl, setImageUrl] = useState(course?.image_url ?? "");
+  const [priceInput, setPriceInput] = useState(String(course?.price ?? 0));
+  const price = Number(priceInput);
 
   const calculatedFinalPrice =
     discountType === "percentage"
@@ -78,39 +83,54 @@ export default function CourseForm({
           price - Number(discountValue)
         );
 
-  const action = course
-    ? updateCourse.bind(null, course.id)
-    : createCourse;
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting.current) return;
+
+    const formData = new FormData(event.currentTarget);
+    submitting.current = true;
+    setValidationError(null);
+
+    // A manual submission keeps uncontrolled fields intact after validation fails.
+    startTransition(async () => {
+      try {
+        const result = await saveCourse(course?.id ?? null, formData);
+        if (result?.error) setValidationError(result.error);
+      } finally {
+        submitting.current = false;
+      }
+    });
+  }
 
   return (
     <form
-      action={action}
+      onSubmit={handleSubmit}
       className="space-y-6"
-      dir="rtl"
+      dir={language === "ar" ? "rtl" : "ltr"}
     >
       <div>
-        <label className="block mb-2 font-bold text-[var(--brand-text)]">
-          اسم الدورة
+        <label htmlFor="course-title" className="block mb-2 font-bold text-[var(--brand-text)]">
+          {copy.title}
         </label>
 
         <input
-          aria-label="اسم الدورة"
-            name="title"
+          id="course-title"
+          name="title"
           required
           defaultValue={course?.title ?? ""}
-          placeholder="مثال: Cyber Security"
+          placeholder={copy.titleExample}
           className="w-full rounded-xl border px-4 py-3"
         />
       </div>
 
       <div>
-        <label className="block mb-2 font-bold text-[var(--brand-text)]">
-          وصف الدورة
+        <label htmlFor="course-description" className="block mb-2 font-bold text-[var(--brand-text)]">
+          {copy.description}
         </label>
 
         <textarea
-          aria-label="وصف الدورة"
-            name="description"
+          id="course-description"
+          name="description"
           rows={4}
           defaultValue={course?.description ?? ""}
           className="w-full rounded-xl border px-4 py-3"
@@ -118,49 +138,37 @@ export default function CourseForm({
       </div>
 
       <div>
-        <label className="block mb-2 font-bold text-[var(--brand-text)]">
-          التصنيف
+        <label htmlFor="course-category" className="block mb-2 font-bold text-[var(--brand-text)]">
+          {copy.category}
         </label>
 
         <input
-          aria-label="التصنيف"
-            name="category"
+          id="course-category"
+          name="category"
           defaultValue={course?.category ?? ""}
-          placeholder="Programming"
+          placeholder={copy.categoryExample}
           className="w-full rounded-xl border px-4 py-3"
         />
       </div>
 
       <div>
-        <label className="block mb-2 font-bold text-[var(--brand-text)]">
-          صورة الدورة
-        </label>
+        <p className="mb-2 block font-bold text-[var(--brand-text)]">{copy.cover}</p>
 
         <ImageUploader
-          value={course?.image_url ?? null}
-          onChange={(url) => {
-            const input = document.querySelector(
-              'input[name="image_url"]'
-            ) as HTMLInputElement;
-
-            if (input) {
-              input.value = url;
-            }
-          }}
+          value={imageUrl || null}
+          onChange={setImageUrl}
           folder="courses"
+          label={copy.uploadImage}
+          uploadingLabel={copy.uploadingImage}
         />
 
-        <input
-          type="hidden"
-          name="image_url"
-          defaultValue={course?.image_url ?? ""}
-        />
+        <input type="hidden" name="image_url" value={imageUrl} />
       </div>
 
       {!isEditing && (
         <div className="bg-[var(--brand-surface)] border rounded-xl p-5 space-y-5">
           <h2 className="font-bold text-lg">
-            نوع الدورة
+            {copy.type}
           </h2>
 
           <div className="border rounded-xl p-4 space-y-4">
@@ -173,7 +181,7 @@ export default function CourseForm({
                 onChange={() => setCourseType("group")}
               />
 
-              Group Course
+              {t.scheduling.groupTitle}
             </label>
 
             <label className="flex items-center gap-3 font-bold">
@@ -185,7 +193,7 @@ export default function CourseForm({
                 onChange={() => setCourseType("private")}
               />
 
-              Private Course
+              {copy.privateCourse}
             </label>
           </div>
         </div>
@@ -215,7 +223,7 @@ export default function CourseForm({
 
       <div className="bg-[var(--brand-surface)] border rounded-xl p-5 space-y-5">
         <h2 className="font-bold text-lg">
-          نوع المحتوى
+          {copy.delivery}
         </h2>
 
         <label className="flex items-center gap-3 font-bold">
@@ -227,7 +235,7 @@ export default function CourseForm({
             onChange={() => setDeliveryType("recorded")}
           />
 
-          دورة مسجلة
+          {copy.recorded}
         </label>
 
         <label className="flex items-center gap-3 font-bold">
@@ -239,20 +247,20 @@ export default function CourseForm({
             onChange={() => setDeliveryType("live")}
           />
 
-          دورة مباشرة
+          {copy.live}
         </label>
       </div>
 
       <div className="bg-[var(--brand-surface)] border rounded-xl p-5 space-y-5">
         <h2 className="font-bold text-lg">
-          السعر
+          {copy.pricing}
         </h2>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label
             className={`border rounded-xl p-4 cursor-pointer transition ${
               isFree
-                ? "border-emerald-500 bg-emerald-50"
+                ? "border-emerald-500 bg-[var(--brand-success-bg)]"
                 : "border-slate-200"
             }`}
           >
@@ -265,14 +273,14 @@ export default function CourseForm({
               className="me-2"
             />
             <span className="font-bold">
-              دورة مجانية
+              {copy.free}
             </span>
           </label>
 
           <label
             className={`border rounded-xl p-4 cursor-pointer transition ${
               !isFree
-                ? "border-blue-500 bg-blue-50"
+                ? "border-blue-500 bg-[var(--brand-ink-soft)]"
                 : "border-slate-200"
             }`}
           >
@@ -285,53 +293,54 @@ export default function CourseForm({
               className="me-2"
             />
             <span className="font-bold">
-              دورة مدفوعة
+              {copy.paid}
             </span>
           </label>
         </div>
 
         {isFree ? (
-          <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4">
-            <p className="font-bold text-emerald-700">
-              هذه الدورة مجانية
+          <div className="bg-[var(--brand-success-bg)] border border-emerald-100 rounded-xl p-4">
+            <p className="font-bold text-[var(--brand-success)]">
+              {copy.freeNotice}
             </p>
-            <p className="text-sm text-emerald-700 mt-1">
-              لن يطلب من الطالب أي عملية دفع.
+            <p className="text-sm text-[var(--brand-success)] mt-1">
+              {copy.freeDescription}
             </p>
           </div>
         ) : (
           <>
             <div>
-              <label className="block mb-2 font-bold text-[var(--brand-text)]">
-                السعر الأساسي بالدولار (USD)
+              <label htmlFor="course-course-price" className="block mb-2 font-bold text-[var(--brand-text)]">
+                {copy.basePrice}
               </label>
 
               <input
-                aria-label="السعر الأساسي بالدولار"
-            name="course_price"
+                id="course-course-price"
+                name="course_price"
                 type="number"
                 min="0"
                 step="0.01"
                 required
-                defaultValue={course?.price ?? 0}
-                placeholder="مثال: 68"
+                value={priceInput}
+                onChange={(event) => setPriceInput(event.target.value)}
+                placeholder="68"
                 className="w-full rounded-xl border px-4 py-3"
               />
             </div>
 
             <div className="border-t pt-5 space-y-4">
               <h3 className="font-bold">
-                الخصم
+                {copy.discount}
               </h3>
 
               <div>
-                <label className="block mb-2 font-bold text-[var(--brand-text)]">
-                  نوع الخصم
+                <label htmlFor="course-discount-type" className="block mb-2 font-bold text-[var(--brand-text)]">
+                  {copy.discountType}
                 </label>
 
                 <select
-                  aria-label="نوع الخصم"
-            name="discount_type"
+                  id="course-discount-type"
+                  name="discount_type"
                   value={discountType}
                   onChange={(e) =>
                     setDiscountType(
@@ -341,23 +350,23 @@ export default function CourseForm({
                   className="w-full rounded-xl border px-4 py-3"
                 >
                   <option value="percentage">
-                    نسبة مئوية (%)
+                    {copy.percentage}
                   </option>
 
                   <option value="fixed">
-                    مبلغ ثابت (USD)
+                    {copy.fixed}
                   </option>
                 </select>
               </div>
 
               <div>
-                <label className="block mb-2 font-bold text-[var(--brand-text)]">
-                  قيمة الخصم
+                <label htmlFor="course-discount-value" className="block mb-2 font-bold text-[var(--brand-text)]">
+                  {copy.discountValue}
                 </label>
 
                 <input
-                  aria-label="قيمة الخصم"
-            name="discount_value"
+                  id="course-discount-value"
+                  name="discount_value"
                   type="number"
                   min="0"
                   max={
@@ -376,17 +385,17 @@ export default function CourseForm({
                 />
               </div>
 
-              <div className="bg-emerald-50 border border-emerald-100 rounded-xl p-4">
+              <div className="bg-[var(--brand-success-bg)] border border-emerald-100 rounded-xl p-4">
                 <p className="text-sm text-[var(--brand-text-muted)]">
-                  السعر النهائي
+                  {copy.finalPrice}
                 </p>
 
-                <p className="text-2xl font-bold text-emerald-700 mt-1">
+                <p className="text-2xl font-bold text-[var(--brand-success)] mt-1">
                   {calculatedFinalPrice.toFixed(2)} USD
                 </p>
 
                 {discountValue > 0 && (
-                  <p className="text-sm text-slate-400 mt-1 line-through">
+                  <p className="text-sm text-[var(--brand-text-muted)] mt-1 line-through">
                     {price.toFixed(2)} USD
                   </p>
                 )}
@@ -406,17 +415,22 @@ export default function CourseForm({
             }
           />
 
-          نشر الدورة
+          {copy.publish}
         </label>
       </div>
 
+      {validationError && (
+        <p role="alert" className="rounded-xl bg-[var(--brand-danger-bg)] px-4 py-3 text-sm font-semibold text-[var(--brand-danger)]">
+          {copy.errors[validationError]}
+        </p>
+      )}
+
       <button
         type="submit"
-        className="bg-[#087a54] text-white px-6 py-3 rounded-xl font-bold"
+        disabled={isPending}
+        className="bg-[#087a54] text-white px-6 py-3 rounded-xl font-bold disabled:opacity-60"
       >
-        {isEditing
-          ? "حفظ التعديلات"
-          : "إنشاء الدورة"}
+        {isPending ? copy.saving : isEditing ? t.admin.saveChanges : copy.create}
       </button>
     </form>
   );
