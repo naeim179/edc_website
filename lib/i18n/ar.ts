@@ -423,7 +423,7 @@ export const ar = {
     changeEmail: "تغيير البريد",
     accountInfo: "معلومات الحساب",
     updateInfo: "قم بتحديث معلوماتك الشخصية.",
-    accountSettings: "إعدادات الحساب",
+    signInDetails: "بيانات تسجيل الدخول",
     accountSecurity: "أمان الحساب",
     managePassword: "يمكنك تحديث كلمة المرور من هنا.",
     myCoursesButton: "دوراتي التعليمية",

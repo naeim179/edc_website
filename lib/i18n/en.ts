@@ -434,7 +434,7 @@ export const en = {
     changeEmail: "Change Email",
     accountInfo: "Account Information",
     updateInfo: "Update your personal information.",
-    accountSettings: "Account Settings",
+    signInDetails: "Sign-in details",
     accountSecurity: "Account Security",
     managePassword: "Manage your password security.",
     myCoursesButton: "My Courses",

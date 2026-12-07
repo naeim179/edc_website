@@ -163,67 +163,71 @@ export default function ProfileContent({
         <ProfileForm profile={profile} role={profile.role} />
       </section>
 
-      {/* Account Settings */}
-      <section className="border-t border-slate-100 px-5 pb-5 pt-5 sm:px-8 sm:pb-8 sm:pt-8 md:px-10 md:pb-10">
-        <h2 className="mb-5 text-xl font-bold text-slate-800 md:text-2xl">
-          {t.profile.accountSettings}
+      <section
+        aria-labelledby="profile-sign-in-heading"
+        className="border-t border-slate-100 p-5 sm:p-8 md:px-10"
+      >
+        <h2 id="profile-sign-in-heading" className="mb-5 text-xl font-bold text-slate-800 md:text-2xl">
+          {t.profile.signInDetails}
         </h2>
 
         <div className="grid gap-4 md:grid-cols-2">
-          <Card>
-            <CardContent className="flex flex-col p-6">
-            <div className="mb-3 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#124b8a]/10 text-[#124b8a]">
-                <MailIcon />
+          <Card className="min-w-0">
+            <CardContent className="flex h-full flex-col">
+              <div className="mb-3 flex items-center gap-3">
+                <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#124b8a]/10 text-[#124b8a]">
+                  <MailIcon />
+                </span>
+                <h3 className="text-lg font-bold text-slate-800">
+                  {t.auth.email}
+                </h3>
               </div>
-              <h3 className="text-lg font-bold text-slate-800">
-                {t.auth.email}
-              </h3>
-            </div>
 
-            <p className="mb-5 text-sm text-slate-500" dir="ltr">
-              {email}
-            </p>
+              <p className="mb-5 break-all text-sm text-slate-500">
+                <bdi dir="ltr">{email}</bdi>
+              </p>
 
-            <Link
-              href="/change-email"
-              className="mt-auto inline-flex justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 font-bold text-[#124b8a] transition-colors hover:bg-[#124b8a] hover:text-white"
-            >
-              {t.profile.changeEmailButton}
-            </Link>
-          </CardContent>
+              <Link
+                href="/change-email"
+                className="mt-auto inline-flex justify-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-5 py-2.5 font-bold text-[var(--brand-ink)] transition-colors hover:bg-[var(--brand-ink-soft)] hover:underline"
+              >
+                {t.profile.changeEmailButton}
+              </Link>
+            </CardContent>
           </Card>
 
-          <Card>
-            <CardContent className="flex flex-col p-6">
-            <div className="mb-3 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#124b8a]/10 text-[#124b8a]">
-                <LockIcon />
-              </div>
-              <h3 className="text-lg font-bold text-slate-800">
-                {t.profile.accountSecurity}
-              </h3>
-            </div>
+          <UsernameCard initialUsername={profile.username ?? null} />
+        </div>
+      </section>
 
-            <p className="mb-5 text-sm text-slate-500">
-              {isArabic
-                ? "يمكنك تحديث كلمة المرور من هنا."
-                : "Manage your password security."}
-            </p>
+      <section
+        aria-labelledby="profile-security-heading"
+        className="border-t border-slate-100 p-5 sm:p-8 md:px-10"
+      >
+        <Card>
+          <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-3">
+              <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#124b8a]/10 text-[#124b8a]">
+                <LockIcon />
+              </span>
+              <div>
+                <h2 id="profile-security-heading" className="text-lg font-bold text-slate-800">
+                  {t.profile.accountSecurity}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  {t.profile.managePassword}
+                </p>
+              </div>
+            </div>
 
             <Link
               href="/change-password"
-              className="mt-auto inline-flex justify-center rounded-xl border border-slate-200 bg-white px-5 py-2.5 font-bold text-[#124b8a] transition-colors hover:bg-[#124b8a] hover:text-white"
+              className="inline-flex shrink-0 justify-center rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-5 py-2.5 font-bold text-[var(--brand-ink)] transition-colors hover:bg-[var(--brand-ink-soft)] hover:underline"
             >
               {t.profile.changePasswordButton}
             </Link>
           </CardContent>
-          </Card>
-
-          <div className="md:col-span-2">
-            <UsernameCard initialUsername={profile.username ?? null} />
-          </div>
-        </div>
+        </Card>
       </section>
     </div>
   );

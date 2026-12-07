@@ -86,10 +86,10 @@ export default function UsernameCard({
   };
 
   return (
-    <Card>
-      <CardContent className="flex flex-col p-6">
+    <Card className="min-w-0">
+      <CardContent className="flex h-full flex-col">
         <div className="mb-3 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#124b8a]/10 text-lg font-bold text-[#124b8a]">
+          <div aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#124b8a]/10 text-lg font-bold text-[#124b8a]">
             @
           </div>
           <h3 className="text-lg font-bold text-slate-800">{m.title}</h3>
@@ -98,7 +98,7 @@ export default function UsernameCard({
         <p className="mb-4 text-sm text-slate-500">{m.hint}</p>
 
         {editing ? (
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="mt-auto flex flex-col gap-3 sm:flex-row">
             <input
               aria-label={m.title}
               type="text"
@@ -109,7 +109,7 @@ export default function UsernameCard({
               onChange={(e) => setValue(e.target.value.replace(/\s/g, ""))}
               placeholder={m.placeholder}
               disabled={pending}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-slate-800 outline-none transition focus:bg-white focus:ring-2 focus:ring-[#124b8a]/30 disabled:opacity-50"
+              className="w-full min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-left text-slate-800 outline-none transition focus:bg-white focus:ring-2 focus:ring-[#124b8a]/30 disabled:opacity-50"
             />
             <div className="flex gap-2">
               <button
@@ -137,8 +137,8 @@ export default function UsernameCard({
             </div>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-3">
-            <p className="font-semibold text-slate-800" dir="ltr">
+          <div className="mt-auto flex items-center justify-between gap-3">
+            <p className="min-w-0 break-all font-semibold text-slate-800" dir="ltr">
               @{saved}
             </p>
             <button
@@ -147,7 +147,7 @@ export default function UsernameCard({
                 setEditing(true);
                 setMessage(null);
               }}
-              className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 font-bold text-[#124b8a] transition-colors hover:bg-[#124b8a] hover:text-white"
+              className="rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-5 py-2.5 font-bold text-[var(--brand-ink)] transition-colors hover:bg-[var(--brand-ink-soft)] hover:underline"
             >
               {m.edit}
             </button>

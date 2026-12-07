@@ -87,7 +87,7 @@ export default function ProfileForm({
 
       {role === "teacher" && (
         <div className="flex items-center gap-4">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#124b8a]/10 text-4xl font-bold text-[#124b8a]">
+          <div aria-hidden="true" className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#124b8a]/10 text-xl font-bold text-[#124b8a]">
             {avatarUrl ? (
               <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
             ) : (
