@@ -540,7 +540,7 @@ export default function AssignmentsManager({
                           assignment.id
                         )
                       }
-                      className="rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-sm font-bold text-red-600 transition hover:bg-red-100"
+                      className="rounded-xl border border-[var(--brand-danger)] bg-[var(--brand-danger-bg)] px-4 py-2.5 text-sm font-bold text-[var(--brand-danger)] hover:underline"
                     >
                       {copy.delete}
                     </button>

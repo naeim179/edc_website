@@ -3,10 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import TeacherCreateForm from "./TeacherCreateForm";
 import Link from "next/link";
 import { translations } from "@/lib/i18n";
+import { getServerLanguage } from "@/lib/i18n/server";
 
 export default async function AdminTeachersPage() {
   const supabase = await createClient();
-  const t = translations.ar;
+  const language = await getServerLanguage();
+  const t = translations[language];
 
   const { data: teachers } = await supabase
     .from("profiles")
@@ -22,7 +24,7 @@ export default async function AdminTeachersPage() {
 
   return (
     <AppShell>
-      <div className="mx-auto max-w-5xl p-0 sm:p-6" dir="rtl">
+      <div className="mx-auto max-w-5xl p-0 sm:p-6" dir={language === "ar" ? "rtl" : "ltr"}>
 
         <h1 className="text-2xl font-bold mb-6">
           {t.admin.manageTeachers}

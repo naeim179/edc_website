@@ -2,6 +2,7 @@ import AppShell from "@/components/AppShell";
 import { createClient } from "@/lib/supabase/server";
 import AssignTeacherForm from "./AssignTeacherForm";
 import { translations } from "@/lib/i18n";
+import { getServerLanguage } from "@/lib/i18n/server";
 
 
 export default async function CourseTeachersPage({
@@ -11,7 +12,8 @@ export default async function CourseTeachersPage({
 }) {
 
   const { id } = await params;
-  const t = translations.ar;
+  const language = await getServerLanguage();
+  const t = translations[language];
 
   const supabase = await createClient();
 
@@ -36,7 +38,11 @@ export default async function CourseTeachersPage({
           full_name
         )
       `)
-      .eq("course_id", id);
+      .eq("course_id", id)
+      .overrideTypes<
+        { id: string; teacher: { full_name: string | null } | null }[],
+        { merge: false }
+      >();
 
 
 
@@ -45,7 +51,7 @@ export default async function CourseTeachersPage({
 
       <div
         className="mx-auto max-w-4xl p-0 sm:p-6"
-        dir="rtl"
+        dir={language === "ar" ? "rtl" : "ltr"}
       >
 
         <h1 className="text-2xl font-bold mb-6">
@@ -77,7 +83,7 @@ export default async function CourseTeachersPage({
             >
 
               👨‍🏫{" "}
-              {item.teacher?.[0]?.full_name ?? t.admin.noName}
+              {item.teacher?.full_name ?? t.admin.noName}
 
             </div>
 

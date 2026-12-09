@@ -23,7 +23,6 @@ export default function TeacherCreateForm() {
     <form
       action={submit}
       className="bg-white border rounded-xl p-6 space-y-4"
-      dir="rtl"
     >
 
       <h2 className="font-bold">

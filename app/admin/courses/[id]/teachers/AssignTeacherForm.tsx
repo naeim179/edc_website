@@ -4,7 +4,7 @@ import {
   assignCourseToTeacher
 } from "@/app/actions/teachers";
 
-import { useTransition } from "react";
+import { useId, useTransition } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 
 
@@ -27,6 +27,7 @@ export default function AssignTeacherForm({
     useTransition();
 
   const { t } = useLanguage();
+  const teacherSelectId = useId();
 
 
 
@@ -64,7 +65,6 @@ export default function AssignTeacherForm({
     <form
       action={submit}
       className="bg-white border rounded-xl p-6 space-y-4"
-      dir="rtl"
     >
 
 
@@ -74,7 +74,11 @@ export default function AssignTeacherForm({
 
 
 
+      <label htmlFor={teacherSelectId} className="block text-sm font-semibold">
+        {t.admin.teacher}
+      </label>
       <select
+        id={teacherSelectId}
         name="teacherId"
         required
         className="w-full border rounded-lg p-3"

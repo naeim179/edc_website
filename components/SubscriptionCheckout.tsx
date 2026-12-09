@@ -792,7 +792,7 @@ export default function SubscriptionCheckout({
                       PayTabs
                     </p>
 
-                    <p className="mt-1 text-xs text-[#8C978F]">
+                    <p className="mt-1 text-xs text-[var(--brand-text-muted)]">
                       {isArabic ? "دفع إلكتروني مباشر" : "Direct Online Payment"}
                     </p>
                   </button>
@@ -821,7 +821,7 @@ export default function SubscriptionCheckout({
                         CliQ
                       </p>
 
-                      <p className="mt-1 text-xs text-[#8C978F]">
+                      <p className="mt-1 text-xs text-[var(--brand-text-muted)]">
                         {isArabic ? "تحويل يدوي" : "Manual Transfer"}
                       </p>
                     </button>
@@ -829,7 +829,7 @@ export default function SubscriptionCheckout({
                 </div>
 
                 {privateNewBooking && (
-                  <p className="mt-3 text-xs leading-6 text-[#8C978F]">
+                  <p className="mt-3 text-xs leading-6 text-[var(--brand-text-muted)]">
                     {isArabic ? "حجز الـPrivate يستخدم الدفع الإلكتروني المباشر لضمان عدم حجز نفس الدورة لأكثر من طالب." : "Private bookings use direct online payment to prevent the same course from being booked by more than one student."}
                   </p>
                 )}
@@ -895,7 +895,7 @@ export default function SubscriptionCheckout({
               <span className="font-semibold text-[#2A2420]">
                 {courseType ===
                 "private"
-                  ? (isArabic ? "Private 1-to-1" : "Private 1-to-1")
+                  ? (isArabic ? "دورة خاصة فردية" : "Private 1-to-1")
                   : (isArabic ? "Group" : "Group")}
               </span>
             </div>

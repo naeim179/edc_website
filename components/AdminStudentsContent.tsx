@@ -470,7 +470,7 @@ export default function AdminStudentsContent({
                   : "Previous"}
               </Link>
             ) : (
-              <span className="rounded-lg border px-4 py-2 text-sm font-bold opacity-40">
+              <span aria-disabled="true" className="rounded-lg border bg-[var(--brand-bg)] px-4 py-2 text-sm font-bold text-[var(--brand-text-muted)]">
                 {isArabic
                   ? "السابق"
                   : "Previous"}
@@ -496,7 +496,7 @@ export default function AdminStudentsContent({
                   : "Next"}
               </Link>
             ) : (
-              <span className="rounded-lg border px-4 py-2 text-sm font-bold opacity-40">
+              <span aria-disabled="true" className="rounded-lg border bg-[var(--brand-bg)] px-4 py-2 text-sm font-bold text-[var(--brand-text-muted)]">
                 {isArabic
                   ? "التالي"
                   : "Next"}

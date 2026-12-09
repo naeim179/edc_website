@@ -698,7 +698,7 @@ export const ar = {
     registrationStatus: "حالة التسجيل",
     registrationOpen: "مفتوح للتسجيل",
     registrationPaused: "التسجيل متوقف",
-    privateTitle: "Private 1-to-1",
+    privateTitle: "دورة خاصة فردية",
     groupTitle: "Group Course",
     privateDescription:
       "حدد الأيام والفترات المتاحة للطالب، ويمكن إضافة أكثر من فترة في نفس اليوم.",
@@ -760,7 +760,7 @@ export const ar = {
   },
 
   booking: {
-    privateLabel: "PRIVATE 1-TO-1",
+    privateLabel: "دورة خاصة فردية",
     groupLabel: "GROUP COURSE",
 
     backToCourse: "العودة إلى الدورة",
@@ -844,7 +844,7 @@ export const ar = {
     renewalTitle: "تجديد الاشتراك",
     courseSchedule: "موعد الدورة",
     selectedAppointments: "المواعيد المختارة",
-    privateBooking: "حجز Private 1-to-1",
+    privateBooking: "حجز فردي خاص",
     holdExpired: "انتهى الحجز",
     chooseAgain: "اختيار المواعيد من جديد",
 

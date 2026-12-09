@@ -243,8 +243,8 @@ export default function StudentAccountActions({
             <span
               className={
                 isBanned
-                  ? "rounded-full border border-red-400/60 bg-red-500/10 px-4 py-2 text-sm font-bold text-red-400"
-                  : "rounded-full border border-emerald-400/60 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-400"
+                  ? "rounded-full border border-[var(--brand-danger)] bg-[var(--brand-danger-bg)] px-4 py-2 text-sm font-bold text-[var(--brand-danger)]"
+                  : "rounded-full border border-[var(--brand-ink)] bg-[var(--brand-ink-soft)] px-4 py-2 text-sm font-bold text-[var(--brand-ink)]"
               }
             >
               {isBanned
@@ -259,7 +259,7 @@ export default function StudentAccountActions({
 
           {isBanned &&
             bannedUntil && (
-              <p className="mt-3 text-sm font-semibold text-red-400">
+              <p className="mt-3 text-sm font-semibold text-[var(--brand-danger)]">
                 {isArabic
                   ? "الحظر حتى:"
                   : "Blocked until:"}{" "}
@@ -319,7 +319,7 @@ export default function StudentAccountActions({
 
           {canDeleteStudent && (
             <div className="mt-5 rounded-2xl border border-red-500/40 bg-red-500/5 p-5">
-              <h3 className="font-bold text-red-500">
+              <h3 className="font-bold text-[var(--brand-danger)]">
                 {isArabic
                   ? "منطقة خطرة"
                   : "Danger zone"}
@@ -342,7 +342,7 @@ export default function StudentAccountActions({
                     true
                   );
                 }}
-                className="mt-4 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700"
+                className="mt-4 rounded-xl bg-[var(--brand-danger-bg)] px-5 py-2.5 text-sm font-bold text-[var(--brand-danger)] hover:underline"
               >
                 {isArabic
                   ? "حذف الحساب نهائياً"
@@ -439,7 +439,7 @@ export default function StudentAccountActions({
         }
       >
         <label className="block">
-          <span className="mb-2 block text-sm font-bold text-red-500">
+          <span className="mb-2 block text-sm font-bold text-[var(--brand-danger)]">
             {isArabic
               ? "اكتب DELETE للتأكيد"
               : "Type DELETE to confirm"}

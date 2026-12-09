@@ -420,16 +420,16 @@ export default function AdminStudentDetailContent({
     switch (state) {
       case "free":
       case "active":
-        return "border-emerald-400/60 bg-emerald-500/10 text-emerald-300";
+        return "border-[var(--brand-success)] bg-[var(--brand-success-bg)] text-[var(--brand-success)]";
 
       case "expired":
-        return "border-amber-400/60 bg-amber-500/10 text-amber-300";
+        return "border-[var(--brand-warning)] bg-[var(--brand-warning-bg)] text-[var(--brand-warning)]";
 
       case "cancelled":
-        return "border-red-400/60 bg-red-500/10 text-red-300";
+        return "border-[var(--brand-danger)] bg-[var(--brand-danger-bg)] text-[var(--brand-danger)]";
 
       default:
-        return "border-slate-400/50 bg-slate-500/10 text-slate-300";
+        return "border-[var(--brand-border)] bg-[var(--brand-bg)] text-[var(--brand-text-muted)]";
     }
   }
 
@@ -545,7 +545,7 @@ export default function AdminStudentDetailContent({
       <section className="rounded-2xl border bg-[var(--brand-surface)] p-6">
         <Link
           href="/admin/students"
-          className="inline-flex text-sm font-bold text-emerald-400 transition hover:opacity-80"
+          className="inline-flex text-sm font-bold text-[var(--brand-ink)] hover:underline"
         >
           {isArabic
             ? "→ "
@@ -568,7 +568,7 @@ export default function AdminStudentDetailContent({
             </p>
           </div>
 
-          <span className="rounded-full border border-emerald-400/50 bg-emerald-500/10 px-4 py-2 text-sm font-bold text-emerald-300">
+          <span className="rounded-full border border-[var(--brand-ink)] bg-[var(--brand-ink-soft)] px-4 py-2 text-sm font-bold text-[var(--brand-ink)]">
             {isArabic
               ? "طالب"
               : "Student"}
@@ -592,7 +592,7 @@ export default function AdminStudentDetailContent({
             {text.activeCourses}
           </p>
 
-          <p className="mt-2 text-3xl font-bold text-emerald-400">
+          <p className="mt-2 text-3xl font-bold text-[var(--brand-ink)]">
             {activeCourses}
           </p>
         </div>
@@ -895,7 +895,7 @@ export default function AdminStudentDetailContent({
                             enrollment,
                           })
                         }
-                        className="rounded-lg bg-red-600 px-4 py-2 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-50"
+                        className="rounded-lg bg-[var(--brand-danger-bg)] px-4 py-2 text-sm font-bold text-[var(--brand-danger)] hover:underline disabled:opacity-50"
                       >
                         {
                           text.removeEnrollment

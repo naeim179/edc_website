@@ -1,5 +1,6 @@
 "use client";
 
+import { recoveryErrorKey } from "@/lib/auth/password-recovery";
 import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 import Link from "next/link";
@@ -61,16 +62,19 @@ export default function ChangePasswordForm() {
 
     setLoading(true);
 
-    const { error } = await supabase.auth.updateUser({ password });
-
-    if (error) {
-      setError(error.message);
-    } else {
-      setMessage(t.auth.passwordUpdated);
-      setSent(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password });
+      if (updateError) {
+        setError(t.auth[recoveryErrorKey(updateError)]);
+      } else {
+        setMessage(t.auth.passwordUpdated);
+        setSent(true);
+      }
+    } catch {
+      setError(t.auth.recoveryUnavailable);
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   }
 
   async function handleRelogin() {
@@ -82,7 +86,7 @@ export default function ChangePasswordForm() {
   if (checkingUser) {
     return (
       <div className="flex justify-center py-16 text-sm text-slate-500">
-        جارٍ التحميل...
+        {t.auth.loading}
       </div>
     );
   }
@@ -93,15 +97,15 @@ export default function ChangePasswordForm() {
       dir={isArabic ? "rtl" : "ltr"}
     >
       <h1 className="mb-3 text-center text-2xl font-bold text-slate-800">
-        تغيير كلمة المرور
+        {t.auth.changePassword}
       </h1>
 
       <p className="mb-8 text-center text-slate-500">
-        قم بتحديث كلمة مرور حسابك
+        {t.auth.updatePasswordDescription}
       </p>
 
       {error && (
-        <div id="change-password-error" role="alert" className="mb-4 rounded-xl border border-red-100 bg-red-50 p-3 text-sm text-red-600">
+        <div id="change-password-error" role="alert" className="mb-4 rounded-xl border border-[var(--brand-danger-bg)] bg-[var(--brand-danger-bg)] p-3 text-sm text-[var(--brand-danger)]">
           {error}
         </div>
       )}
@@ -155,13 +159,13 @@ export default function ChangePasswordForm() {
             href="/profile"
             className="block w-full rounded-xl bg-[#124b8a] py-3 text-center font-bold text-white transition-colors hover:bg-[#0d3b6e]"
           >
-            الذهاب للملف الشخصي الآن
+            {t.auth.goProfile}
           </Link>
 
           <button
             onClick={handleRelogin}
             disabled={loading}
-            className="w-full rounded-xl border border-slate-200 bg-white py-3 font-bold text-[#124b8a] transition-colors hover:bg-slate-50 disabled:opacity-60"
+            className="w-full rounded-xl border border-slate-200 bg-white py-3 font-bold text-[var(--brand-ink)] transition-colors hover:bg-slate-50 disabled:opacity-60"
           >
             {loading ? t.auth.loggingOut : t.auth.loginAgain}
           </button>
@@ -171,9 +175,9 @@ export default function ChangePasswordForm() {
       {!sent && (
         <Link
           href="/profile"
-          className="mt-6 block text-center font-bold text-[#124b8a] hover:underline"
+          className="mt-6 block text-center font-bold text-[var(--brand-ink)] hover:underline"
         >
-          العودة للملف الشخصي
+          {t.auth.backProfile}
         </Link>
       )}
     </div>

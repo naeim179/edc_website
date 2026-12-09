@@ -449,9 +449,9 @@ export default function PrivateSchedulePicker({
                     key={
                       slot.id
                     }
-                    className="rounded-2xl border border-[#E8ECEA] bg-[#FAFCFB] p-4"
+                    className="rounded-2xl border border-[#E8ECEA] bg-[var(--brand-bg)] p-4"
                   >
-                    <p className="text-xs font-bold text-[#A06A45]">
+                    <p className="text-xs font-bold text-[var(--brand-ink)]">
                       {
                         copy.appointment
                       }{" "}
@@ -468,7 +468,7 @@ export default function PrivateSchedulePicker({
                       }
                     </p>
 
-                    <p className="mt-1 text-sm text-[#65716C]">
+                    <p className="mt-1 text-sm text-[var(--brand-text-muted)]">
                       {formatTime(
                         slot.start_time,
                         isArabic
@@ -483,7 +483,7 @@ export default function PrivateSchedulePicker({
                 )
               )
             ) : (
-              <div className="rounded-2xl border border-dashed border-[#D7E1DC] p-5 text-center text-sm text-[#929D98]">
+              <div className="rounded-2xl border border-dashed border-[#D7E1DC] p-5 text-center text-sm text-[var(--brand-text-muted)]">
                 {
                   copy.noSelection
                 }
@@ -514,7 +514,7 @@ export default function PrivateSchedulePicker({
               : copy.continueToPayment}
           </button>
 
-          <p className="mt-3 text-center text-xs leading-5 text-[#929D98]">
+          <p className="mt-3 text-center text-xs leading-5 text-[var(--brand-text-muted)]">
             {
               copy.temporaryHoldHint
             }
