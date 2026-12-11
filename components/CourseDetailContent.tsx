@@ -441,7 +441,7 @@ export default function CourseDetailContent({
                         {(originalPrice * 3.75).toFixed(2)} SAR
                       </span>
 
-                      <span className="rounded-full bg-red-50 px-2.5 py-0.5 text-xs font-bold text-red-600">
+                      <span className="rounded-full bg-[var(--brand-danger-bg)] px-2.5 py-0.5 text-xs font-bold text-[var(--brand-danger)]">
                         {discountLabel}
                       </span>
                     </div>
@@ -474,7 +474,7 @@ export default function CourseDetailContent({
           hasOwnConfirmedPrivateBooking ? (
             <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-[26px] border border-emerald-200 bg-[#F8FBF9] p-6">
               <div>
-                <p className="text-xs font-bold text-emerald-700">PRIVATE 1-TO-1</p>
+                <p className="text-xs font-bold text-emerald-700">{t.booking.privateLabel}</p>
                 <h2 className="mt-2 text-xl font-bold text-[#1B4B43]">
                   {isArabic ? "محجوزة لك" : "Reserved for you"}
                 </h2>
@@ -723,7 +723,7 @@ export default function CourseDetailContent({
                         ? "bg-emerald-100 text-emerald-700"
                         : canOpen
                         ? "bg-[#F7F3EC] text-[#1B4B43]"
-                        : "bg-[#F0EBE1] text-[#A69C8C]";
+                        : "bg-[var(--brand-ink-soft)] text-[var(--brand-text-muted)]";
 
                       const statusText = completed ? (
                         <span className="font-bold text-emerald-700">
@@ -734,7 +734,7 @@ export default function CourseDetailContent({
                           {t.courses.notCompletedStatus}
                         </span>
                       ) : (
-                        <span className="text-[#A69C8C]">
+                        <span className="text-[var(--brand-text-muted)]">
                           {t.courses.lockedStatus}
                         </span>
                       );
@@ -754,7 +754,7 @@ export default function CourseDetailContent({
                               )}
                             </span>
 
-                            <span className="truncate font-medium text-[#2A2420]">
+                            <span className="min-w-0 break-words font-medium text-[#2A2420]">
                               {lesson.title}
                             </span>
                           </span>
@@ -776,7 +776,7 @@ export default function CourseDetailContent({
                       ) : (
                         <div
                           key={lesson.id}
-                          className="flex items-center justify-between gap-4 border-b border-[#F0EBE1] px-1 py-4 opacity-70 last:border-b-0"
+                          className="flex items-center justify-between gap-4 border-b border-[#F0EBE1] px-1 py-4 last:border-b-0"
                         >
                           {lessonContent}
                         </div>

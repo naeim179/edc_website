@@ -162,7 +162,7 @@ export default function CourseAvailabilityCard({
     copy.chooseTwoAppointments;
 
   let classes =
-    "bg-emerald-50 text-emerald-700";
+    "bg-[var(--brand-success-bg)] text-[var(--brand-success)]";
 
   if (
     registrationState ===
@@ -175,7 +175,7 @@ export default function CourseAvailabilityCard({
       copy.privateBookedText;
 
     classes =
-      "bg-red-50 text-red-600";
+      "bg-[var(--brand-danger-bg)] text-[var(--brand-danger)]";
   } else if (
     registrationState ===
     "held"
@@ -191,7 +191,7 @@ export default function CourseAvailabilityCard({
         : copy.anotherStudentCheckout;
 
     classes =
-      "bg-amber-50 text-amber-700";
+      "bg-[var(--brand-warning-bg)] text-[var(--brand-warning)]";
   } else if (
     registrationState ===
       "closed" ||
@@ -204,7 +204,7 @@ export default function CourseAvailabilityCard({
       copy.privateClosedText;
 
     classes =
-      "bg-slate-100 text-slate-600";
+      "bg-[var(--brand-ink-soft)] text-[var(--brand-text-muted)]";
   }
 
   return (

@@ -121,7 +121,7 @@ export default function Topbar({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t.topbar.search}
+            placeholder={t.topbar.searchPlaceholder}
             aria-label={t.topbar.search}
             className="
               h-11

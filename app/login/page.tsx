@@ -68,16 +68,12 @@ export default function LoginPage() {
     setIsLoading(true);
 
     try {
-      const result = await loginWithIdentifier(email, password);
+      const bookingCourse = new URLSearchParams(window.location.search).get("bookingCourse");
+      const result = await loginWithIdentifier(email, password, bookingCourse);
 
       if (result.error) throw new Error(result.error);
 
-      if (result.role === "admin") {
-        router.replace("/admin");
-      } else {
-        router.replace("/");
-      }
-
+      router.replace(result.role === "admin" ? "/admin" : result.bookingPath ?? "/");
       router.refresh();
     } catch {
       setServerError(

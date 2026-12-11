@@ -365,6 +365,7 @@ export default function PrivateSchedulePicker({
                               slot.id
                             }
                             type="button"
+                            aria-pressed={active}
                             onClick={() =>
                               toggleSlot(
                                 slot.id
@@ -380,6 +381,7 @@ export default function PrivateSchedulePicker({
                               {
                                 copy.period
                               }
+                              <span className="sr-only">{` — ${DAYS[slot.day_of_week]}`}</span>
                             </span>
 
                             <span className="mt-2 block text-lg font-bold text-[var(--brand-ink)]">
@@ -395,6 +397,7 @@ export default function PrivateSchedulePicker({
                             </span>
 
                             <span
+                              aria-hidden="true"
                               className={`absolute end-4 top-4 flex h-6 w-6 items-center justify-center rounded-full border-2 transition ${
                                 active
                                   ? "border-[#1B4B43] bg-[#1B4B43] text-white"
@@ -491,11 +494,13 @@ export default function PrivateSchedulePicker({
             )}
           </div>
 
-          {error && (
-            <div className="mt-4 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-600">
-              {error}
-            </div>
-          )}
+          <div role="alert">
+            {error && (
+              <p className="mt-4 rounded-xl border border-[var(--brand-danger)] bg-[var(--brand-danger-bg)] px-4 py-3 text-sm font-bold text-[var(--brand-danger)]">
+                {error}
+              </p>
+            )}
+          </div>
 
           <button
             type="button"

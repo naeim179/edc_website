@@ -48,6 +48,7 @@ export const en = {
     logout: "Log out",
     login: "Log in",
     search: "Search courses, categories or instructors...",
+    searchPlaceholder: "Search courses",
     language: "Language",
   },
 

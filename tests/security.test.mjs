@@ -57,7 +57,24 @@ test("Admin login recognizes a session whose profile is blocked until MFA", asyn
       },
     }) },
   });
-  assert.equal((await loginWithIdentifier("admin", "fixture")).role, "admin");
+  const login = await loginWithIdentifier("admin", "fixture", "a1000000-0000-4000-8000-000000000001");
+  assert.equal(login.role, "admin");
+  assert.equal(login.bookingPath, undefined);
+});
+
+test("Student login restores private booking only for a valid course ID", async () => {
+  const courseId = "a1000000-0000-4000-8000-000000000001";
+  const { loginWithIdentifier } = load("app/actions/login.ts", {
+    "@/lib/resolve-login-identifier": { resolveLoginIdentifier: async () => "student@example.test" },
+    "@/lib/supabase/server": { createClient: async () => ({
+      auth: { signInWithPassword: async () => ({ data: { user: { id: "student" } } }) },
+      from: () => query({ data: { role: "student" } }),
+    }) },
+  });
+  assert.equal((await loginWithIdentifier("student", "fixture", courseId)).bookingPath, `/courses/${courseId}/schedule`);
+  for (const invalid of [null, "https://example.test", `${courseId}/other`, [courseId]]) {
+    assert.equal((await loginWithIdentifier("student", "fixture", invalid)).bookingPath, undefined);
+  }
 });
 
 function courseAccess({ user = { id: "assigned-teacher" }, profile = { role: "teacher" }, assigned = true, authError = null, profileError = null, assignmentError = null } = {}) {

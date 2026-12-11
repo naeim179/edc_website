@@ -36,7 +36,7 @@ export default async function PrivateSchedulePage({
     await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login");
+    redirect(`/login?${new URLSearchParams({ bookingCourse: id })}`);
   }
 
   const {

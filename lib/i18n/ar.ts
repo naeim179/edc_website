@@ -46,6 +46,7 @@ export const ar = {
     logout: "تسجيل الخروج",
     login: "تسجيل الدخول",
     search: "ابحث عن دورة أو تصنيف أو مدرب...",
+    searchPlaceholder: "ابحث في الدورات",
     language: "اللغة",
   },
 
@@ -699,7 +700,7 @@ export const ar = {
     registrationOpen: "مفتوح للتسجيل",
     registrationPaused: "التسجيل متوقف",
     privateTitle: "دورة خاصة فردية",
-    groupTitle: "Group Course",
+    groupTitle: "دورة جماعية",
     privateDescription:
       "حدد الأيام والفترات المتاحة للطالب، ويمكن إضافة أكثر من فترة في نفس اليوم.",
     groupDescription:
@@ -761,7 +762,7 @@ export const ar = {
 
   booking: {
     privateLabel: "دورة خاصة فردية",
-    groupLabel: "GROUP COURSE",
+    groupLabel: "دورة جماعية",
 
     backToCourse: "العودة إلى الدورة",
 

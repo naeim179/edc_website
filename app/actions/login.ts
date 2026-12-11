@@ -3,10 +3,13 @@
 import { createClient } from "@/lib/supabase/server";
 import { resolveLoginIdentifier } from "@/lib/resolve-login-identifier";
 
+const COURSE_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export async function loginWithIdentifier(
   identifier: string,
-  password: string
-): Promise<{ error?: string; role?: string }> {
+  password: string,
+  bookingCourse?: string | null
+): Promise<{ error?: string; role?: string; bookingPath?: string }> {
   if (!identifier?.trim() || !password) return { error: "invalid" };
 
   const email = await resolveLoginIdentifier(identifier);
@@ -27,5 +30,10 @@ export async function loginWithIdentifier(
     if (mfa) return { role: "admin" };
   }
 
-  return { role: (profile?.role as string | undefined) ?? undefined };
+  const role = (profile?.role as string | undefined) ?? undefined;
+  if (role !== "admin" && typeof bookingCourse === "string" && COURSE_ID.test(bookingCourse)) {
+    return { role, bookingPath: `/courses/${bookingCourse}/schedule` };
+  }
+
+  return { role };
 }
