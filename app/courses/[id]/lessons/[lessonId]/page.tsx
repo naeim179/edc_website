@@ -2,26 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import LessonContent from "@/components/LessonContent";
 import { createClient } from "@/lib/supabase/server";
+import { parseMeetingUrl } from "@/lib/meeting-url";
 import { isSubscriptionActive } from "@/lib/subscriptions";
-
-type RawLesson = {
-  id: string;
-  title: string;
-  duration: string | number | null;
-  is_free_preview: boolean | null;
-  section_id: string;
-  course_id: string;
-  video_provider: string | null;
-  youtube_video_id: string | null;
-  mux_asset_id: string | null;
-  mux_playback_id: string | null;
-  bunny_library_id: string | null;
-  bunny_video_id: string | null;
-  lesson_type: string | null;
-  live_platform: string | null;
-  live_schedule: string | null;
-  content_url: string | null;
-};
 
 type RawSection = {
   id: string;
@@ -30,6 +12,7 @@ type RawSection = {
 };
 
 type RawCurriculumLesson = {
+  course_id: string;
   id: string;
   section_id: string;
   title: string;
@@ -57,11 +40,6 @@ export default async function LessonPage({
     }
   );
 
-  const lessonData =
-    ((lessonCatalog ?? []) as unknown as RawLesson[]).find(
-      (item) => item.id === lessonId
-    ) ?? null;
-
   if (error) {
     // 22P02 = معرّف غير صالح (مش UUID)
     if (error.code === "22P02") {
@@ -71,7 +49,8 @@ export default async function LessonPage({
     throw new Error(`Failed to load lesson: ${error.message}`);
   }
 
-  const lessonMetadata = lessonData as unknown as RawLesson | null;
+  const lessonRows = (lessonCatalog ?? []) as unknown as RawCurriculumLesson[];
+  const lessonMetadata = lessonRows.find(item => item.id === lessonId);
 
   // الدرس لازم يتبع نفس الدورة اللي بالرابط
   if (!lessonMetadata || lessonMetadata.course_id !== id) {
@@ -151,7 +130,6 @@ export default async function LessonPage({
   const [
     courseResult,
     sectionsResult,
-    lessonsResult,
     progressResult,
   ] = await Promise.all([
     supabase
@@ -164,13 +142,6 @@ export default async function LessonPage({
       .from("sections")
       .select("id, title, order_index")
       .eq("course_id", id),
-
-    supabase.rpc(
-      "get_course_lesson_catalog",
-      {
-        p_course_id: id,
-      }
-    ),
 
     enrollmentId
       ? supabase
@@ -186,9 +157,6 @@ export default async function LessonPage({
 
   const courseTitle =
     (courseResult.data as { title: string } | null)?.title ?? "";
-
-  const lessonRows = (lessonsResult.data ??
-    []) as unknown as RawCurriculumLesson[];
 
   const sections = (
     (sectionsResult.data ?? []) as unknown as RawSection[]
@@ -264,7 +232,7 @@ export default async function LessonPage({
           lesson_type: lesson.lesson_type,
           live_platform: lesson.live_platform,
           live_schedule: lesson.live_schedule,
-          content_url: lesson.content_url,
+          canJoinLive: lesson.lesson_type === "live" && Boolean(parseMeetingUrl(lesson.content_url ?? "")),
         }}
         enrollmentId={hasCourseAccess ? enrollmentId : null}
         completed={completedLessonIds.includes(lesson.id)}

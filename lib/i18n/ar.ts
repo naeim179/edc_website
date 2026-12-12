@@ -51,6 +51,8 @@ export const ar = {
   },
 
   auth: {
+    captchaRequired: "أكمل التحقق الأمني أولًا.",
+    captchaUnavailable: "تعذّر تحميل التحقق الأمني. حدّث الصفحة وحاول مجددًا.",
     newPasswordMin: "كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل",
     identifier: "اسم المستخدم أو البريد الإلكتروني",
     identifierRequired: "اسم المستخدم أو البريد الإلكتروني مطلوب",
@@ -731,6 +733,11 @@ export const ar = {
   },
 
   checkoutResult: {
+    failedTitle: "تعذّر إتمام الدفع",
+    failedDescription: "الطلب مسجّل كدفعة غير ناجحة. إذا انخصم المبلغ تواصل مع الدعم قبل الدفع مرة ثانية.",
+    pendingTitle: "الدفعة قيد المعالجة",
+    pendingDescription: "رح تظهر النتيجة هون بعد ما يتأكد الدفع. تقدر تحدّث الحالة بدون إعادة الدفع.",
+    refreshStatus: "تحديث حالة الدفع",
     cliqCancelledTitle: "أُلغي طلب الدفع عبر كليك",
     cliqCancelledDescription: "يمكنك العودة واختيار طريقة دفع أخرى. إذا سبق أن حوّلت مبلغًا خارج المنصة، فتواصل مع الدعم بشأنه.",
     backToCheckout: "العودة إلى الدفع",

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ACADEMY_TIME_ZONE } from "@/lib/format-date";
 
 import {
   useState,
@@ -305,6 +306,11 @@ export default function PrivateSchedulePicker({
             }
           </div>
         )}
+
+      <p className="mt-5 text-sm text-[var(--brand-text-muted)]">
+        {isArabic ? "المواعيد بتوقيت" : "Times shown in"}{" "}
+        <bdi dir="ltr">{ACADEMY_TIME_ZONE}</bdi>
+      </p>
 
       <div className="mt-7 grid gap-6 lg:grid-cols-[1fr_330px] lg:items-start">
         <section className="space-y-4">

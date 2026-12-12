@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { useId, useState } from "react";
+import { useLanguage } from "@/components/LanguageProvider";
+import { MAX_UPLOAD_BYTES } from "@/lib/upload-bytes";
 
 interface Props {
   value?: string | null;
@@ -18,65 +19,54 @@ export default function ImageUploader({
   onChange,
   folder,
   hidePreview = false,
-  label = "Upload Image",
-  uploadingLabel = "Uploading...",
+  label,
+  uploadingLabel,
   deleteOldImage = false,
 }: Props) {
+  const { language } = useLanguage();
+  const isArabic = language === "ar";
+  const errorId = useId();
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<"size" | "type" | "upload" | null>(null);
+  const messages = {
+    size: isArabic ? "الحد الأقصى لحجم الصورة 5 ميغابايت." : "Images must be 5 MB or less.",
+    type: isArabic ? "اختر صورة بصيغة JPEG أو PNG أو WebP." : "Choose a JPEG, PNG or WebP image.",
+    upload: isArabic ? "تعذّر رفع الصورة. حاول مرة أخرى." : "The image could not be uploaded. Try again.",
+  };
 
   async function handleUpload(
     e: React.ChangeEvent<HTMLInputElement>
   ) {
-    const file = e.target.files?.[0];
+    const input = e.currentTarget;
+    const file = input.files?.[0];
 
     if (!file) return;
 
-    if (!file.type.startsWith("image/")) {
-      alert("Please select an image");
+    input.value = "";
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setError("size");
       return;
     }
 
+    setError(null);
     setUploading(true);
 
     try {
-      const supabase = createClient();
-
-      const ext = file.name.split(".").pop();
-
-      const path = `${folder}/${crypto.randomUUID()}.${ext}`;
-
-      const { error } = await supabase.storage
-        .from("images")
-        .upload(path, file);
-
-      if (error) {
-        throw error;
+      const params = new URLSearchParams();
+      if (deleteOldImage && value) params.set("replace", value);
+      const response = await fetch(`/api/uploads/${folder}?${params}`, {
+        method: "POST",
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        body: file,
+      });
+      if (!response.ok) {
+        setError(response.status === 413 ? "size" : response.status === 415 ? "type" : "upload");
+        return;
       }
-
-      const {
-        data: { publicUrl },
-      } = supabase.storage
-        .from("images")
-        .getPublicUrl(path);
-
-
-      if (deleteOldImage && value) {
-        const oldPath =
-          value.split("/images/")[1];
-
-        if (oldPath) {
-          await supabase.storage
-            .from("images")
-            .remove([oldPath]);
-        }
-      }
-
-
-      onChange(publicUrl);
-
-    } catch (error) {
-      console.error(error);
-      alert("Upload failed");
+      const { url } = await response.json();
+      onChange(url);
+    } catch {
+      setError("upload");
     } finally {
       setUploading(false);
     }
@@ -93,16 +83,23 @@ export default function ImageUploader({
       )}
 
       <label className="relative inline-flex cursor-pointer items-center rounded-xl bg-[#087a54] px-4 py-2 text-white font-bold focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-[var(--brand-ink)]">
-        {uploading ? uploadingLabel : label}
+        {uploading
+          ? uploadingLabel ?? (isArabic ? "جارٍ الرفع…" : "Uploading…")
+          : label ?? (isArabic ? "رفع صورة" : "Upload image")}
 
         <input
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp"
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? errorId : undefined}
           className="sr-only"
           onChange={handleUpload}
           disabled={uploading}
         />
       </label>
+      <p id={errorId} aria-live="polite" className={error ? "text-sm text-[var(--brand-danger)]" : undefined}>
+        {error ? messages[error] : ""}
+      </p>
     </div>
   );
 }

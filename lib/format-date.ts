@@ -1,5 +1,5 @@
 // Fixed time zone so server render and browser render match (avoids hydration mismatch).
-const TIME_ZONE = "Asia/Amman";
+export const ACADEMY_TIME_ZONE = "Asia/Amman";
 
 function localeFor(isArabic: boolean) {
   // "nu-latn" keeps Latin digits (0-9). Remove it to get Arabic-Indic digits (٠-٩).
@@ -8,7 +8,7 @@ function localeFor(isArabic: boolean) {
 
 export function formatDate(value: string | Date, isArabic: boolean) {
   return new Date(value).toLocaleDateString(localeFor(isArabic), {
-    timeZone: TIME_ZONE,
+    timeZone: ACADEMY_TIME_ZONE,
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -17,7 +17,7 @@ export function formatDate(value: string | Date, isArabic: boolean) {
 
 export function formatDateTime(value: string | Date, isArabic: boolean) {
   return new Date(value).toLocaleString(localeFor(isArabic), {
-    timeZone: TIME_ZONE,
+    timeZone: ACADEMY_TIME_ZONE,
     year: "numeric",
     month: "long",
     day: "numeric",

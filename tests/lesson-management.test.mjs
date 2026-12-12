@@ -87,6 +87,7 @@ for (const provider of ["bunny", "mux", "youtube"]) {
       "@/lib/supabase/admin": { createAdminClient: () => db },
       "@/lib/supabase/server": { createClient: async () => db },
       "@/lib/lesson-video": load("lib/lesson-video.ts"),
+      "@/lib/meeting-url": load("lib/meeting-url.ts"),
     };
     const teacher = load("app/actions/teacher-content.ts", mocks);
     const admin = load("app/actions/admin-lessons.ts", mocks);

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import AuthCaptcha, { captchaSiteKey } from "@/components/auth/AuthCaptcha";
 import { useRouter } from "next/navigation";
 import AuthLanguageSwitcher from "@/components/auth/AuthLanguageSwitcher";
 import BrandLogo from "@/components/BrandLogo";
@@ -34,7 +35,10 @@ export default function LoginPage() {
   const [isLoading, setIsLoading] =
     useState(false);
 
-  const validateForm = () => {
+  const [captchaToken, setCaptchaToken] = useState<string>();
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
+
+  const validateForm = (form: HTMLFormElement) => {
     const newErrors: {
       email?: string;
       password?: string;
@@ -53,7 +57,9 @@ export default function LoginPage() {
 
     setErrors(newErrors);
 
-    return Object.keys(newErrors).length === 0;
+    const valid = Object.keys(newErrors).length === 0;
+    if (!valid) requestAnimationFrame(() => form.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus());
+    return valid;
   };
 
   const handleSubmit = async (
@@ -63,13 +69,17 @@ export default function LoginPage() {
 
     setServerError(null);
 
-    if (!validateForm()) return;
+    if (isLoading || !validateForm(event.currentTarget)) return;
+    if (captchaSiteKey && !captchaToken) {
+      setServerError(t.auth.captchaRequired);
+      return;
+    }
 
     setIsLoading(true);
 
     try {
       const bookingCourse = new URLSearchParams(window.location.search).get("bookingCourse");
-      const result = await loginWithIdentifier(email, password, bookingCourse);
+      const result = await loginWithIdentifier(email, password, bookingCourse, captchaToken);
 
       if (result.error) throw new Error(result.error);
 
@@ -80,6 +90,8 @@ export default function LoginPage() {
         t.auth.loginFailed
       );
     } finally {
+      setCaptchaToken(undefined);
+      setCaptchaAttempt(attempt => attempt + 1);
       setIsLoading(false);
     }
   };
@@ -105,11 +117,11 @@ export default function LoginPage() {
           </p>
         </div>
 
-        {serverError && (
-          <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-600">
+        <div role="status" aria-live="polite">
+          {serverError && <p className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-700">
             {translateAuthMessage(serverError, language)}
-          </div>
-        )}
+          </p>}
+        </div>
 
         <form
           onSubmit={handleSubmit}
@@ -130,6 +142,9 @@ export default function LoginPage() {
 
               <input
                 id="login-identifier"
+                aria-invalid={Boolean(errors.email)}
+                aria-describedby={errors.email ? "login-identifier-error" : undefined}
+                maxLength={320}
                 dir="ltr"
                 type="text"
                 autoComplete="username"
@@ -148,11 +163,9 @@ export default function LoginPage() {
               />
             </div>
 
-            {errors.email && (
-              <p className="mt-1 text-xs text-red-500">
-                {translateAuthMessage(errors.email, language)}
-              </p>
-            )}
+            <p id="login-identifier-error" aria-live="polite" className={errors.email ? "mt-1 text-sm text-red-200" : undefined}>
+              {errors.email ? translateAuthMessage(errors.email, language) : ""}
+            </p>
           </div>
 
           <div>
@@ -169,6 +182,10 @@ export default function LoginPage() {
 
               <input
                 id="login-password"
+                aria-invalid={Boolean(errors.password)}
+                aria-describedby={errors.password ? "login-password-error" : undefined}
+                autoComplete="current-password"
+                maxLength={1024}
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(event) =>
@@ -194,11 +211,9 @@ export default function LoginPage() {
               </div>
             </div>
 
-            {errors.password && (
-              <p className="mt-1 text-xs text-red-500">
-                {translateAuthMessage(errors.password, language)}
-              </p>
-            )}
+            <p id="login-password-error" aria-live="polite" className={errors.password ? "mt-1 text-sm text-red-200" : undefined}>
+              {errors.password ? translateAuthMessage(errors.password, language) : ""}
+            </p>
 
             <div className="mt-2 text-left">
               <Link
@@ -210,6 +225,7 @@ export default function LoginPage() {
             </div>
           </div>
 
+          <AuthCaptcha key={captchaAttempt} onToken={setCaptchaToken} />
           <button
             type="submit"
             disabled={isLoading}

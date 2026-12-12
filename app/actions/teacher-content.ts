@@ -1,5 +1,7 @@
 "use server";
 
+import { parseMeetingUrl } from "@/lib/meeting-url";
+
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { canManageCourse } from "@/lib/auth/can-manage-course";
@@ -166,17 +168,16 @@ export async function teacherCreateLesson(
     throw new Error("نوع الدرس غير صحيح");
   }
 
-  const liveUrl =
-    String(
-      formData.get("content_url") ?? ""
-    ).trim();
+  const liveUrl = lessonType === "live"
+    ? parseMeetingUrl(String(formData.get("content_url") ?? ""))
+    : null;
 
   if (
     lessonType === "live" &&
     !liveUrl
   ) {
     throw new Error(
-      "رابط الجلسة المباشرة مطلوب"
+      "أدخل رابط HTTPS صالحًا لاجتماع Zoom أو Google Meet أو Microsoft Teams."
     );
   }
 
@@ -264,10 +265,9 @@ export async function teacherUpdateLesson(
       formData.get("live_schedule") ?? ""
     );
 
-  const liveUrl =
-    String(
-      formData.get("content_url") ?? ""
-    ).trim();
+  const liveUrl = lessonType === "live"
+    ? parseMeetingUrl(String(formData.get("content_url") ?? ""))
+    : null;
 
   if (!title) {
     throw new Error("عنوان الدرس مطلوب");
@@ -285,7 +285,7 @@ export async function teacherUpdateLesson(
     !liveUrl
   ) {
     throw new Error(
-      "رابط الجلسة المباشرة مطلوب"
+      "أدخل رابط HTTPS صالحًا لاجتماع Zoom أو Google Meet أو Microsoft Teams."
     );
   }
 

@@ -1,3 +1,4 @@
+import { getDaysRemaining, isSubscriptionActive } from "@/lib/subscriptions";
 import type { createClient } from "@/lib/supabase/server";
 
 type SupabaseServerClient =
@@ -24,12 +25,6 @@ export type StudentCourse = {
   autoRenew: boolean;
 };
 
-type RawLesson = {
-  id: string;
-  order_index?: number | null;
-  section_order_index?: number | null;
-};
-
 type RawCourse = {
   id: string;
   title: string;
@@ -38,322 +33,71 @@ type RawCourse = {
   is_free: boolean | null;
 };
 
-type RawEnrollment = {
-  id: string;
-
-  course:
-    | RawCourse
-    | RawCourse[]
-    | null;
-
-  lesson_progress?:
-    | {
-        lesson_id: string;
-        is_completed: boolean;
-      }[]
-    | null;
-};
-
+type RawEnrollment = { course: RawCourse | RawCourse[] | null };
 type RawSubscription = {
   course_id: string;
   status: string;
   expires_at: string | null;
   auto_renew: boolean;
-  duration_months: number;
 };
+type LessonMetadata = {
+  course_id: string;
+  total_lessons: number;
+  completed_lessons: number;
+  next_lesson_id: string | null;
+};
+
+const LESSON_BATCH_SIZE = 100;
 
 export async function getStudentCourses(
   supabase: SupabaseServerClient,
   userId: string
 ): Promise<StudentCourse[]> {
-  const {
-    data,
-    error,
-  } = await supabase
-    .from("enrollments")
-    .select(`
-      id,
+  const [enrollments, subscriptions] = await Promise.all([
+    supabase.from("enrollments").select("course:courses(id,title,category,image_url,is_free)")
+      .eq("student_id", userId).order("enrolled_at", { ascending: false }),
+    supabase.from("subscriptions").select("course_id,status,expires_at,auto_renew").eq("student_id", userId),
+  ]);
 
-      course:courses (
-        id,
-        title,
-        category,
-        image_url,
-        is_free
-      ),
+  if (enrollments.error) throw new Error(`Failed to load enrolled courses: ${enrollments.error.message}`);
+  if (subscriptions.error) throw new Error(`Failed to load subscriptions: ${subscriptions.error.message}`);
 
-      lesson_progress (
-        lesson_id,
-        is_completed
-      )
-    `)
-    .eq("student_id", userId)
-    .order(
-      "enrolled_at",
-      {
-        ascending: false,
-      }
-    );
+  const courses = ((enrollments.data ?? []) as unknown as RawEnrollment[])
+    .map(({ course }) => Array.isArray(course) ? course[0] : course)
+    .filter((course): course is RawCourse => Boolean(course));
+  const byCourse = new Map(((subscriptions.data ?? []) as RawSubscription[]).map(row => [row.course_id, row]));
+  const metadata = new Map<string, LessonMetadata>();
 
-  if (error) {
-    throw new Error(
-      `Failed to load enrolled courses: ${error.message}`
-    );
+  for (let start = 0; start < courses.length; start += LESSON_BATCH_SIZE) {
+    const ids = courses.slice(start, start + LESSON_BATCH_SIZE).map(course => course.id);
+    const { data, error } = await supabase.rpc("my_course_lesson_metadata", { p_course_ids: ids });
+    if (error) throw new Error(`Failed to load course progress: ${error.message}`);
+    for (const row of (data ?? []) as LessonMetadata[]) metadata.set(row.course_id, row);
   }
 
-  const {
-    data: subscriptionRows,
-    error: subscriptionError,
-  } = await supabase
-    .from("subscriptions")
-    .select(`
-      course_id,
-      status,
-      expires_at,
-      auto_renew,
-      duration_months
-    `)
-    .eq("student_id", userId);
+  return courses.map(course => {
+    const lessons = metadata.get(course.id);
+    const subscription = byCourse.get(course.id);
+    const totalLessons = Number(lessons?.total_lessons ?? 0);
+    const completedLessons = Number(lessons?.completed_lessons ?? 0);
+    const expiresAt = subscription?.expires_at ?? null;
 
-  if (subscriptionError) {
-    throw new Error(
-      `Failed to load subscriptions: ${subscriptionError.message}`
-    );
-  }
-
-  const subscriptions =
-    (
-      subscriptionRows ??
-      []
-    ) as unknown as RawSubscription[];
-
-  const rows =
-    (
-      data ??
-      []
-    ) as unknown as RawEnrollment[];
-
-  const now =
-    Date.now();
-
-  const result =
-    await Promise.all(
-      rows.map(
-        async (
-          enrollment
-        ): Promise<
-          StudentCourse | null
-        > => {
-          const course =
-            Array.isArray(
-              enrollment.course
-            )
-              ? enrollment
-                  .course[0]
-              : enrollment.course;
-
-          if (!course) {
-            return null;
-          }
-
-          const {
-            data: lessonRows,
-            error: lessonsError,
-          } = await supabase.rpc(
-            "get_course_lesson_catalog",
-            {
-              p_course_id:
-                course.id,
-            }
-          );
-
-          if (lessonsError) {
-            throw new Error(
-              `Failed to load course lessons: ${lessonsError.message}`
-            );
-          }
-
-          const lessons =
-            (
-              lessonRows ??
-              []
-            ) as unknown as RawLesson[];
-
-          lessons.sort(
-            (a, b) => {
-              const sectionDiff =
-                (
-                  a.section_order_index ??
-                  0
-                ) -
-                (
-                  b.section_order_index ??
-                  0
-                );
-
-              if (
-                sectionDiff !==
-                0
-              ) {
-                return sectionDiff;
-              }
-
-              return (
-                (
-                  a.order_index ??
-                  0
-                ) -
-                (
-                  b.order_index ??
-                  0
-                )
-              );
-            }
-          );
-
-          const completedIds =
-            new Set(
-              (
-                enrollment.lesson_progress ??
-                []
-              )
-                .filter(
-                  (item) =>
-                    item.is_completed
-                )
-                .map(
-                  (item) =>
-                    item.lesson_id
-                )
-            );
-
-          const totalLessons =
-            lessons.length;
-
-          const completedLessons =
-            lessons.filter(
-              (lesson) =>
-                completedIds.has(
-                  lesson.id
-                )
-            ).length;
-
-          const nextLesson =
-            lessons.find(
-              (lesson) =>
-                !completedIds.has(
-                  lesson.id
-                )
-            ) ?? null;
-
-          const progress =
-            totalLessons > 0
-              ? Math.round(
-                  (
-                    completedLessons /
-                    totalLessons
-                  ) *
-                    100
-                )
-              : 0;
-
-          const subscription =
-            subscriptions.find(
-              (item) =>
-                item.course_id ===
-                course.id
-            ) ?? null;
-
-          const expiresAt =
-            subscription
-              ?.expires_at ??
-            null;
-
-          const subscriptionActive =
-            Boolean(
-              subscription &&
-                subscription.status ===
-                  "active" &&
-                (
-                  !expiresAt ||
-                  new Date(
-                    expiresAt
-                  ).getTime() >
-                    now
-                )
-            );
-
-          const accessActive =
-            Boolean(
-              course.is_free
-            ) ||
-            subscriptionActive;
-
-          const daysRemaining =
-            expiresAt
-              ? Math.max(
-                  0,
-                  Math.ceil(
-                    (
-                      new Date(
-                        expiresAt
-                      ).getTime() -
-                      now
-                    ) /
-                      (
-                        1000 *
-                        60 *
-                        60 *
-                        24
-                      )
-                  )
-                )
-              : null;
-
-          return {
-            id: course.id,
-            title:
-              course.title,
-            category:
-              course.category,
-            image:
-              course.image_url,
-
-            totalLessons,
-            completedLessons,
-            progress,
-
-            nextLessonId:
-              nextLesson?.id ??
-              null,
-
-            isFree:
-              Boolean(
-                course.is_free
-              ),
-
-            accessActive,
-
-            expiresAt,
-
-            daysRemaining,
-
-            autoRenew:
-              Boolean(
-                subscription
-                  ?.auto_renew
-              ),
-          };
-        }
-      )
-    );
-
-  return result.filter(
-    (
-      item
-    ): item is StudentCourse =>
-      Boolean(item)
-  );
+    return {
+      id: course.id,
+      title: course.title,
+      category: course.category,
+      image: course.image_url,
+      totalLessons,
+      completedLessons,
+      progress: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0,
+      nextLessonId: lessons?.next_lesson_id ?? null,
+      isFree: Boolean(course.is_free),
+      accessActive: Boolean(course.is_free) || isSubscriptionActive(subscription),
+      expiresAt,
+      daysRemaining: getDaysRemaining(expiresAt),
+      autoRenew: Boolean(subscription?.auto_renew),
+    };
+  });
 }
 
 export async function getStudentCoursesSafe(

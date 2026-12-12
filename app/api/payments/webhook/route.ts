@@ -108,7 +108,9 @@ export async function POST(
 
     await fulfillPaymentByTranRef(
       tranRef,
-      token
+      token,
+      null,
+      true,
     );
 
     return NextResponse.json({

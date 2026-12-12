@@ -160,7 +160,6 @@ test("Order lists check permission and sign proofs only for rows returned by the
       requirePermission: async () => {
         permitted = true;
       },
-      requireSuperAdmin: async () => {},
     },
     "@/lib/supabase/server": {
       createClient: async () => ({

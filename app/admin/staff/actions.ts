@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireSuperAdmin } from "@/lib/auth/admin-access";
+import { requireVerifiedSuperAdmin } from "@/lib/auth/admin-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PERMISSION_KEYS } from "@/lib/permissions";
 
@@ -13,7 +13,7 @@ const clean = (perms: string[]) =>
   perms.filter((p) => (PERMISSION_KEYS as readonly string[]).includes(p));
 
 export async function setAdminPermissions(userId: string, permissions: string[]): Promise<StaffResult> {
-  const me = await requireSuperAdmin();
+  const me = await requireVerifiedSuperAdmin();
   if (userId === me.userId) return { ok: false, error: "self" };
 
   const { data, error } = await createAdminClient()
@@ -32,7 +32,7 @@ export async function setAdminPermissions(userId: string, permissions: string[])
 }
 
 export async function promoteToAdmin(email: string, permissions: string[]): Promise<StaffResult> {
-  const me = await requireSuperAdmin();
+  const me = await requireVerifiedSuperAdmin();
   const db = createAdminClient();
 
   const { data: id } = await db.rpc("find_user_id_by_email", { p_email: email });
@@ -55,7 +55,7 @@ export async function promoteToAdmin(email: string, permissions: string[]): Prom
 }
 
 export async function revokeAdmin(userId: string): Promise<StaffResult> {
-  const me = await requireSuperAdmin();
+  const me = await requireVerifiedSuperAdmin();
   if (userId === me.userId) return { ok: false, error: "self" };
 
   const { data, error } = await createAdminClient()

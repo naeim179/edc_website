@@ -4,6 +4,7 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import AuthCaptcha, { captchaSiteKey } from "@/components/auth/AuthCaptcha";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import AuthLayout from "@/components/auth/AuthLayout";
@@ -44,10 +45,13 @@ export default function RegisterPage() {
 
   const [isLoading, setIsLoading] = useState(false);
 
-  const validateForm = () => {
+  const [captchaToken, setCaptchaToken] = useState<string>();
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
+
+  const validateForm = (form: HTMLFormElement) => {
     const newErrors: {
       fullName?: string;
-    username?: string;
+      username?: string;
       email?: string;
       password?: string;
       confirmPassword?: string;
@@ -83,7 +87,9 @@ export default function RegisterPage() {
 
     setErrors(newErrors);
 
-    return Object.keys(newErrors).length === 0;
+    const valid = Object.keys(newErrors).length === 0;
+    if (!valid) requestAnimationFrame(() => form.querySelector<HTMLInputElement>('input[aria-invalid="true"]')?.focus());
+    return valid;
   };
 
   const handleSubmit = async (
@@ -93,7 +99,12 @@ export default function RegisterPage() {
 
     setServerError(null);
 
-    if (!validateForm()) return;
+    const form = event.currentTarget;
+    if (isLoading || !validateForm(form)) return;
+    if (captchaSiteKey && !captchaToken) {
+      setServerError(t.auth.captchaRequired);
+      return;
+    }
 
     setIsLoading(true);
 
@@ -110,6 +121,7 @@ export default function RegisterPage() {
           ...prev,
           username: t.auth.usernameTaken,
         }));
+        requestAnimationFrame(() => form.querySelector<HTMLInputElement>("#register-username")?.focus());
         return;
       }
 
@@ -118,6 +130,7 @@ export default function RegisterPage() {
           email,
           password,
           options: {
+            captchaToken,
             data: {
               full_name: fullName,
               username: username.trim(),
@@ -137,6 +150,8 @@ export default function RegisterPage() {
           : t.auth.registerFailed
       );
     } finally {
+      setCaptchaToken(undefined);
+      setCaptchaAttempt(attempt => attempt + 1);
       setIsLoading(false);
     }
   };
@@ -146,11 +161,11 @@ export default function RegisterPage() {
       title={t.auth.createAccount}
       description={t.auth.registerDescription}
     >
-      {serverError && (
-        <div className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-600">
+      <div role="status" aria-live="polite">
+        {serverError && <p className="mb-5 rounded-xl border border-red-200 bg-red-50 p-3 text-center text-sm text-red-700">
           {translateAuthMessage(serverError, language)}
-        </div>
-      )}
+        </p>}
+      </div>
 
       <form
         onSubmit={handleSubmit}
@@ -170,6 +185,8 @@ export default function RegisterPage() {
             />
 
             <input id="register-fullName"
+              aria-invalid={Boolean(errors.fullName)}
+              aria-describedby={errors.fullName ? "register-fullName-error" : undefined}
               value={fullName}
               onChange={(event) =>
                 setFullName(event.target.value)
@@ -184,11 +201,9 @@ export default function RegisterPage() {
             />
           </div>
 
-          {errors.fullName && (
-            <p className="mt-1 text-xs text-red-500">
-              {translateAuthMessage(errors.fullName, language)}
-            </p>
-          )}
+          <p id="register-fullName-error" aria-live="polite" className={errors.fullName ? "mt-1 text-sm text-red-200" : undefined}>
+            {errors.fullName ? translateAuthMessage(errors.fullName, language) : ""}
+          </p>
         </div>
 
         <div>
@@ -204,6 +219,8 @@ export default function RegisterPage() {
             />
 
             <input id="register-username"
+              aria-invalid={Boolean(errors.username)}
+              aria-describedby={errors.username ? "register-username-error" : undefined}
               type="text"
               dir="ltr"
               autoComplete="username"
@@ -223,11 +240,9 @@ export default function RegisterPage() {
             />
           </div>
 
-          {errors.username && (
-            <p className="mt-1 text-xs text-red-500">
-              {translateAuthMessage(errors.username, language)}
-            </p>
-          )}
+          <p id="register-username-error" aria-live="polite" className={errors.username ? "mt-1 text-sm text-red-200" : undefined}>
+            {errors.username ? translateAuthMessage(errors.username, language) : ""}
+          </p>
         </div>
 
         <div>
@@ -243,6 +258,9 @@ export default function RegisterPage() {
             />
 
             <input id="register-email"
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? "register-email-error" : undefined}
+              maxLength={320}
               type="email"
               value={email}
               onChange={(event) =>
@@ -258,11 +276,9 @@ export default function RegisterPage() {
             />
           </div>
 
-          {errors.email && (
-            <p className="mt-1 text-xs text-red-500">
-              {translateAuthMessage(errors.email, language)}
-            </p>
-          )}
+          <p id="register-email-error" aria-live="polite" className={errors.email ? "mt-1 text-sm text-red-200" : undefined}>
+            {errors.email ? translateAuthMessage(errors.email, language) : ""}
+          </p>
         </div>
 
         <div>
@@ -278,6 +294,10 @@ export default function RegisterPage() {
             />
 
             <input id="register-password"
+              aria-invalid={Boolean(errors.password)}
+              aria-describedby={errors.password ? "register-password-error" : undefined}
+              autoComplete="new-password"
+              maxLength={1024}
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(event) =>
@@ -303,11 +323,9 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {errors.password && (
-            <p className="mt-1 text-xs text-red-500">
-              {translateAuthMessage(errors.password, language)}
-            </p>
-          )}
+          <p id="register-password-error" aria-live="polite" className={errors.password ? "mt-1 text-sm text-red-200" : undefined}>
+            {errors.password ? translateAuthMessage(errors.password, language) : ""}
+          </p>
         </div>
 
         <div>
@@ -323,6 +341,10 @@ export default function RegisterPage() {
             />
 
             <input id="register-confirmPassword"
+              aria-invalid={Boolean(errors.confirmPassword)}
+              aria-describedby={errors.confirmPassword ? "register-confirmPassword-error" : undefined}
+              autoComplete="new-password"
+              maxLength={1024}
               type={showConfirmPassword ? "text" : "password"}
               value={confirmPassword}
               onChange={(event) =>
@@ -348,13 +370,12 @@ export default function RegisterPage() {
             </div>
           </div>
 
-          {errors.confirmPassword && (
-            <p className="mt-1 text-xs text-red-500">
-              {translateAuthMessage(errors.confirmPassword, language)}
-            </p>
-          )}
+          <p id="register-confirmPassword-error" aria-live="polite" className={errors.confirmPassword ? "mt-1 text-sm text-red-200" : undefined}>
+            {errors.confirmPassword ? translateAuthMessage(errors.confirmPassword, language) : ""}
+          </p>
         </div>
 
+        <AuthCaptcha key={captchaAttempt} onToken={setCaptchaToken} />
         <button
           type="submit"
           disabled={isLoading}

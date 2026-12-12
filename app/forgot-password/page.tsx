@@ -3,6 +3,7 @@
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import AuthCaptcha, { captchaSiteKey } from "@/components/auth/AuthCaptcha";
 import AuthLayout from "@/components/auth/AuthLayout";
 import { translateAuthMessage } from "@/lib/i18n/auth-message";
 import { useLanguage } from "@/components/LanguageProvider";
@@ -21,6 +22,8 @@ export default function ForgotPasswordPage() {
 
   const [isLoading, setIsLoading] = useState(false);
   const pending = useRef(false);
+  const [captchaToken, setCaptchaToken] = useState<string>();
+  const [captchaAttempt, setCaptchaAttempt] = useState(0);
 
   const validateForm = () => {
     if (!email.trim()) {
@@ -47,7 +50,13 @@ export default function ForgotPasswordPage() {
     setServerError(null);
 
     if (!validateForm()) {
-      event.currentTarget.querySelector<HTMLInputElement>("#forgot-email")?.focus();
+      const form = event.currentTarget;
+      requestAnimationFrame(() => form.querySelector<HTMLInputElement>("#forgot-email")?.focus());
+      return;
+    }
+
+    if (captchaSiteKey && !captchaToken) {
+      setServerError(t.auth.captchaRequired);
       return;
     }
 
@@ -56,12 +65,18 @@ export default function ForgotPasswordPage() {
 
     try {
       const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        captchaToken,
         redirectTo: `${window.location.origin}/reset-password`,
       });
       if (error) setServerError(t.auth[recoveryErrorKey(error)]);
       else setMessage(t.auth.resetLinkSent);
     } catch { setServerError(t.auth.recoveryUnavailable); }
-    finally { pending.current = false; setIsLoading(false); }
+    finally {
+      setCaptchaToken(undefined);
+      setCaptchaAttempt(attempt => attempt + 1);
+      pending.current = false;
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -69,17 +84,18 @@ export default function ForgotPasswordPage() {
       title={t.auth.forgotTitle}
       description={t.auth.forgotDescription}
     >
-      {message && (
-        <div role="status" className="mb-5 rounded-xl border border-green-200 bg-[#f0fdf4] p-3 text-center text-sm text-[#166534]">
-          {translateAuthMessage(message, language)}
-        </div>
-      )}
-
-      {serverError && (
-        <div role="alert" className="mb-5 rounded-xl border border-red-200 bg-[#fef2f2] p-3 text-center text-sm text-[#b91c1c]">
-          {translateAuthMessage(serverError, language)}
-        </div>
-      )}
+      <div aria-live="polite">
+        {message && (
+          <p className="mb-5 rounded-xl border border-green-200 bg-[#f0fdf4] p-3 text-center text-sm text-[#166534]">
+            {translateAuthMessage(message, language)}
+          </p>
+        )}
+        {serverError && (
+          <p className="mb-5 rounded-xl border border-red-200 bg-[#fef2f2] p-3 text-center text-sm text-[#b91c1c]">
+            {translateAuthMessage(serverError, language)}
+          </p>
+        )}
+      </div>
 
       <form
         onSubmit={handleSubmit}
@@ -103,6 +119,7 @@ export default function ForgotPasswordPage() {
               dir="ltr"
               type="email"
               autoComplete="email"
+              maxLength={320}
               autoCapitalize="none"
               aria-invalid={Boolean(emailError)}
               aria-describedby={emailError ? "forgot-email-error" : undefined}
@@ -120,13 +137,12 @@ export default function ForgotPasswordPage() {
             />
           </div>
 
-          {emailError && (
-            <p id="forgot-email-error" role="alert" className="mt-1 text-sm text-red-200">
-              {translateAuthMessage(emailError, language)}
-            </p>
-          )}
+          <p id="forgot-email-error" aria-live="polite" className={emailError ? "mt-1 text-sm text-red-200" : undefined}>
+            {emailError ? translateAuthMessage(emailError, language) : ""}
+          </p>
         </div>
 
+        <AuthCaptcha key={captchaAttempt} onToken={setCaptchaToken} />
         <button
           type="submit"
           disabled={isLoading}

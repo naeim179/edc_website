@@ -4,6 +4,38 @@ begin;
 insert into auth.users(id,email) values ('d0000000-0000-4000-8000-000000000001','payment-regression@example.test');
 insert into public.courses(id,title,is_published,is_free,price,course_type)
  values('d1000000-0000-4000-8000-000000000001','Payment regression',true,false,25,'group');
+
+-- Orders are created with the server's role. The owner can still read them.
+do $$ begin
+  if has_any_column_privilege('anon', 'public.orders', 'insert')
+    or has_any_column_privilege('authenticated', 'public.orders', 'insert')
+    or not has_table_privilege('service_role', 'public.orders', 'insert') then
+    raise exception 'Order creation grants are incorrect';
+  end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'd0000000-0000-4000-8000-000000000001', true);
+do $$ begin
+  begin
+    insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source)
+    values(auth.uid(),'d1000000-0000-4000-8000-000000000001',25,'USD','pending',1,'cliq','manual');
+    raise exception 'Direct student order creation was allowed';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+set local role service_role;
+insert into public.orders(id,user_id,course_id,amount,currency,status,subscription_months,payment_method,source)
+values('d2000000-0000-4000-8000-000000000001','d0000000-0000-4000-8000-000000000001',
+  'd1000000-0000-4000-8000-000000000001',25,'USD','pending',1,'cliq','manual');
+set local role authenticated;
+do $$ begin
+  if not exists (select 1 from public.orders where id = 'd2000000-0000-4000-8000-000000000001') then
+    raise exception 'Student cannot read the server-created order';
+  end if;
+end $$;
+reset role;
+delete from public.orders where id = 'd2000000-0000-4000-8000-000000000001';
+
 do $$
 declare
  student constant uuid := 'd0000000-0000-4000-8000-000000000001';
@@ -12,7 +44,8 @@ declare
 begin
  -- Only trusted server code can finalize money or read stored payment tokens.
  if has_function_privilege('authenticated','public.fulfill_verified_paytabs_order(uuid,uuid,text,numeric,text,text)','execute')
- or has_function_privilege('anon','public.fulfill_verified_cliq_order(uuid)','execute')
+ or has_function_privilege('anon','public.fulfill_verified_cliq_order(uuid,text,text,numeric,text,uuid)','execute')
+ or has_function_privilege('authenticated','public.fulfill_verified_cliq_order(uuid,text,text,numeric,text,uuid)','execute')
  or has_table_privilege('authenticated','public.subscription_payment_tokens','select') then
    raise exception 'Payment boundary exposed';
  end if;
@@ -55,13 +88,13 @@ begin
  -- CliQ approvals are idempotent and cannot approve a failed order.
  insert into orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,payment_proof)
  values(student,course,25,'USD','pending',1,'cliq','manual',student||'/proof.png') returning id into oid;
- select * into result from fulfill_verified_cliq_order(oid);
+ select * into result from private.fulfill_verified_cliq_order(oid);
  expiry := result.subscription_expires_at;
- select * into result from fulfill_verified_cliq_order(oid);
+ select * into result from private.fulfill_verified_cliq_order(oid);
  if result.subscription_expires_at <> expiry then raise exception 'CliQ extended twice'; end if;
  insert into orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source)
  values(student,course,25,'USD','failed',1,'cliq','manual') returning id into oid;
- begin perform fulfill_verified_cliq_order(oid); raise exception 'Failed CliQ approved';
+ begin perform private.fulfill_verified_cliq_order(oid); raise exception 'Failed CliQ approved';
  exception when others then if sqlerrm <> 'CLIQ_ORDER_NOT_PENDING' then raise; end if; end;
  -- A pending payment blocks automatic renewal. Repeated claims do not charge again.
  insert into subscription_payment_tokens(subscription_id,token,token_tran_ref) select id,'test-renewal-token','REG-RENEW' from subscriptions where student_id=student and course_id=course on conflict(subscription_id) do update set token=excluded.token,token_tran_ref=excluded.token_tran_ref;
@@ -104,6 +137,86 @@ begin
  if result.result_state<>'paid' or (select status from private_course_bookings where id=aid2)<>'confirmed' or not exists(select 1 from enrollments where student_id=student and course_id=oid2) then raise exception 'Private atomic fulfillment failed'; end if;
  raise notice 'Payment regression: approval, amount/currency, snapshots, idempotency, expiry, CliQ and renewal passed';
 end $$;
+
+do $$
+declare
+  student constant uuid := 'd0000000-0000-4000-8000-000000000001';
+  course uuid;
+  booking uuid;
+  oid uuid;
+  expiry timestamptz;
+  result record;
+begin
+  insert into public.courses(title,is_published,is_free,price,course_type)
+  values('Private CliQ regression',true,false,25,'private') returning id into course;
+  insert into public.private_course_bookings(course_id,student_id,hold_expires_at)
+  values(course,student,now()+interval '1 hour') returning id into booking;
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source)
+  values(student,course,25,'USD','pending',1,'cliq','manual') returning id into oid;
+
+  begin
+    perform private.fulfill_verified_cliq_order(oid);
+    raise exception 'Unlinked first purchase was fulfilled';
+  exception when others then
+    if sqlerrm <> 'CLIQ_PRIVATE_BOOKING_REQUIRES_REVIEW' then raise; end if;
+  end;
+  update public.orders set private_booking_id = booking where id = oid;
+  insert into public.private_booking_slots(booking_id,day_of_week,start_time,end_time)
+  values(booking,1,'10:00','11:00');
+  begin
+    perform private.fulfill_verified_cliq_order(oid);
+    raise exception 'A single-slot hold was fulfilled';
+  exception when others then
+    if sqlerrm <> 'CLIQ_PRIVATE_TWO_SLOTS_REQUIRED' then raise; end if;
+  end;
+  insert into public.private_booking_slots(booking_id,day_of_week,start_time,end_time)
+  values(booking,3,'10:00','11:00');
+  update public.private_course_bookings set hold_expires_at = now()-interval '1 second' where id = booking;
+  begin
+    perform private.fulfill_verified_cliq_order(oid);
+    raise exception 'An expired hold was fulfilled';
+  exception when others then
+    if sqlerrm <> 'CLIQ_PRIVATE_BOOKING_REQUIRES_REVIEW' then raise; end if;
+  end;
+  if (select status from public.orders where id = oid) <> 'pending'
+    or exists (select 1 from public.enrollments where student_id = student and course_id = course)
+    or exists (select 1 from public.subscriptions where student_id = student and course_id = course) then
+    raise exception 'A rejected Private purchase changed payment or access state';
+  end if;
+
+  update public.private_course_bookings set hold_expires_at = now()+interval '1 hour' where id = booking;
+  select * into result from private.fulfill_verified_cliq_order(oid);
+  if result.fulfilled_course_id is distinct from course
+    or (select status from public.orders where id = oid) <> 'paid'
+    or (select status from public.private_course_bookings where id = booking) <> 'confirmed' then
+    raise exception 'Valid legacy Private checkout was not fulfilled';
+  end if;
+  expiry := result.subscription_expires_at;
+
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source)
+  values(student,course,25,'USD','pending',1,'cliq','manual') returning id into oid;
+  select * into result from private.fulfill_verified_cliq_order(oid);
+  if result.subscription_expires_at is distinct from public.add_calendar_months_clamped(expiry,1) then
+    raise exception 'Private renewal with an existing confirmed booking was not fulfilled';
+  end if;
+  expiry := result.subscription_expires_at;
+  select * into result from private.fulfill_verified_cliq_order(oid);
+  if result.subscription_expires_at is distinct from expiry then raise exception 'Private renewal was applied twice'; end if;
+
+  update public.private_course_bookings
+  set status = 'cancelled', cancelled_at = now() where id = booking;
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source)
+  values(student,course,25,'USD','pending',1,'cliq','manual') returning id into oid;
+  begin
+    perform private.fulfill_verified_cliq_order(oid);
+    raise exception 'Private renewal without a confirmed booking was fulfilled';
+  exception when others then
+    if sqlerrm <> 'CLIQ_PRIVATE_BOOKING_REQUIRES_REVIEW' then raise; end if;
+  end;
+  if (select expires_at from public.subscriptions where student_id = student and course_id = course)
+    is distinct from expiry then raise exception 'A rejected Private renewal extended access'; end if;
+end $$;
+
 -- Authenticated cancellation: owns the order, no proof, still pending.
 do $$ declare c uuid; o uuid; cp uuid; result uuid;
 begin
@@ -130,5 +243,125 @@ begin
  values('d0000000-0000-4000-8000-000000000001',c,25,'USD','pending',1,'paytabs','manual') returning id into o;
  begin perform cancel_unsubmitted_cliq_order(o); raise exception 'PayTabs cancelled'; exception when others then if sqlerrm<>'CLIQ_ORDER_UNAVAILABLE' then raise; end if; end;
  if has_function_privilege('anon','public.cancel_unsubmitted_cliq_order(uuid)','execute') then raise exception 'Anonymous cancellation grant'; end if;
+end $$;
+-- A bank receipt can settle one order, and settlement rolls back with fulfillment.
+select set_config('request.jwt.claim.sub', '', true);
+insert into auth.users(id,email) values
+ ('d0000000-0000-4000-8000-000000000002','payment-reviewer@example.test'),
+ ('d0000000-0000-4000-8000-000000000003','payment-second-student@example.test');
+update public.profiles set role='admin', is_super_admin=true
+where id='d0000000-0000-4000-8000-000000000002';
+do $$
+declare
+  student constant uuid := 'd0000000-0000-4000-8000-000000000001';
+  reviewer constant uuid := 'd0000000-0000-4000-8000-000000000002';
+  second_student constant uuid := 'd0000000-0000-4000-8000-000000000003';
+  course uuid;
+  private_course uuid;
+  first_order uuid;
+  second_order uuid;
+  private_order uuid;
+  expiry timestamptz;
+  result record;
+begin
+  if has_table_privilege('authenticated','private.cliq_settlements','select,insert')
+    or has_table_privilege('anon','private.payment_reversals','select,insert')
+    or has_function_privilege('authenticated','public.record_verified_paytabs_reversal(text,text,uuid,text,numeric,text)','execute')
+    or has_function_privilege('service_role','private.fulfill_verified_cliq_order(uuid)','execute') then
+    raise exception 'Payment ledger is exposed outside the trusted RPCs';
+  end if;
+
+  insert into public.courses(title,is_published,is_free,price,course_type)
+  values('Bank transfer regression',true,false,25,'group') returning id into course;
+  insert into public.courses(title,is_published,is_free,price,course_type)
+  values('Bank transfer rollback',true,false,25,'private') returning id into private_course;
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,payment_proof)
+  values(student,course,25,'USD','pending',1,'cliq','manual','first.jpg') returning id into first_order;
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,payment_proof)
+  values(second_student,course,25,'USD','pending',1,'cliq','manual','second.jpg') returning id into second_order;
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,payment_proof)
+  values(student,private_course,25,'USD','pending',1,'cliq','manual','private.jpg') returning id into private_order;
+
+  begin
+    perform public.fulfill_verified_cliq_order(first_order,'receiver','REF-1',25,'JOD',reviewer);
+    raise exception 'Wrong bank currency approved';
+  exception when others then if sqlerrm<>'CLIQ_SETTLEMENT_MISMATCH' then raise; end if; end;
+
+  select * into result from public.fulfill_verified_cliq_order(first_order,'receiver','Ref - 1',25,'USD',reviewer);
+  expiry := result.subscription_expires_at;
+  select * into result from public.fulfill_verified_cliq_order(first_order,'RECEIVER','REF-1',25,'usd',reviewer);
+  if result.subscription_expires_at is distinct from expiry
+    or not exists (select 1 from private.cliq_settlements where order_id=first_order and reviewed_by=reviewer
+      and receiver_id='RECEIVER' and bank_reference='REF-1' and amount=25 and currency='USD') then
+    raise exception 'Transfer evidence or approval retry was incorrect';
+  end if;
+
+  begin
+    perform public.fulfill_verified_cliq_order(second_order,'receiver','ref-1',25,'USD',reviewer);
+    raise exception 'Duplicate bank transfer approved';
+  exception when others then if sqlerrm<>'CLIQ_BANK_REFERENCE_ALREADY_USED' then raise; end if; end;
+  begin
+    perform public.fulfill_verified_cliq_order(private_order,'receiver','ref-2',25,'USD',reviewer);
+    raise exception 'Unbooked private course approved';
+  exception when others then if sqlerrm<>'CLIQ_PRIVATE_BOOKING_REQUIRES_REVIEW' then raise; end if; end;
+  if exists (select 1 from private.cliq_settlements where order_id in (second_order,private_order))
+    or exists (select 1 from public.orders where id in (second_order,private_order) and status <> 'pending') then
+    raise exception 'Rejected transfer changed order or settlement state';
+  end if;
+  -- Bank references are scoped to a stable receiving account.
+  perform public.fulfill_verified_cliq_order(second_order,'another-receiver','ref-1',25,'USD',reviewer);
+end $$;
+
+-- Multiple verified refunds of the same order remove only its term once.
+do $$
+declare
+  student constant uuid := 'd0000000-0000-4000-8000-000000000003';
+  course uuid;
+  original uuid;
+  renewal uuid;
+  start_date timestamptz := now() - interval '3 days';
+  renewal_date timestamptz := now() - interval '2 days';
+  independent_expiry timestamptz := start_date + interval '7 days';
+  total_expiry timestamptz;
+begin
+  insert into public.courses(title,is_published,is_free,price,course_type)
+  values('Payment reversal regression',true,false,25,'group') returning id into course;
+  insert into public.enrollments(student_id,course_id) values(student,course);
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,fulfilled_at,paytabs_tran_ref)
+  values(student,course,25,'USD','paid',1,'paytabs','manual',start_date,'SALE-ORIGINAL') returning id into original;
+  insert into public.orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,fulfilled_at,paytabs_tran_ref)
+  values(student,course,25,'USD','paid',1,'paytabs','manual',renewal_date,'SALE-RENEWAL') returning id into renewal;
+  total_expiry := public.add_calendar_months_clamped(public.add_calendar_months_clamped(start_date,1),1);
+  -- Include an independent seven-day staff extension.
+  insert into public.subscriptions(student_id,course_id,duration_months,amount,currency,status,starts_at,expires_at,auto_renew)
+  values(student,course,1,25,'USD','active',start_date,total_expiry+interval '7 days',true);
+  insert into public.subscription_payment_tokens(subscription_id,token,token_tran_ref)
+  select id,'fixture-token','SALE-RENEWAL' from public.subscriptions where student_id=student and course_id=course;
+  perform public.record_verified_paytabs_reversal('REFUND-1','SALE-ORIGINAL',original,'refund',10,'USD');
+  if (select expires_at from public.subscriptions where student_id=student and course_id=course)
+       is distinct from total_expiry+interval '7 days' then raise exception 'A partial refund shortened access'; end if;
+  if public.record_verified_paytabs_reversal('REFUND-1','SALE-ORIGINAL',original,'refund',10,'USD')
+    then raise exception 'Duplicate provider event was applied'; end if;
+  begin
+    perform public.record_verified_paytabs_reversal('REFUND-OVER','SALE-ORIGINAL',original,'refund',16,'USD');
+    raise exception 'Excess refund accepted';
+  exception when others then if sqlerrm<>'PAYTABS_REVERSAL_AMOUNT_MISMATCH' then raise; end if; end;
+  begin
+    perform public.record_verified_paytabs_reversal('WRONG-ORDER','SALE-RENEWAL',original,'refund',25,'USD');
+    raise exception 'Mismatched original reference/cart accepted';
+  exception when others then if sqlerrm<>'PAYTABS_REVERSAL_ORIGINAL_UNAVAILABLE' then raise; end if; end;
+  perform public.record_verified_paytabs_reversal('REFUND-2','SALE-ORIGINAL',original,'refund',15,'USD');
+  if (select expires_at from public.subscriptions where student_id=student and course_id=course)
+       is distinct from public.add_calendar_months_clamped(renewal_date,1)+interval '7 days' then
+    raise exception 'Verified reversal removed the valid renewal or the staff extension';
+  end if;
+  perform public.record_verified_paytabs_reversal('DISPUTE-1','SALE-RENEWAL',renewal,'dispute',25,'USD');
+  if not exists (
+    select 1 from public.subscriptions where student_id=student and course_id=course
+      and status='active' and expires_at=independent_expiry and not auto_renew
+  ) or exists (
+    select 1 from public.subscription_payment_tokens t join public.subscriptions s on s.id=t.subscription_id
+    where s.student_id=student and s.course_id=course
+  ) then raise exception 'Dispute removed independent access or retained renewal'; end if;
 end $$;
 rollback;

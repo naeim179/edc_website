@@ -45,8 +45,78 @@ test("An administrator is sent to MFA before privileged profile data is read", a
   assert.deepEqual(calls, ["current_admin_mfa_status"]);
 });
 
+test("Only AAL2 super admins can review CliQ payments or change staff access", async () => {
+  let mfa = "optional";
+  let isSuper = true;
+  let privilegedClients = 0;
+  const auth = load("lib/auth/admin-access.ts", {
+    "@/lib/supabase/server": { createClient: async () => ({
+      auth: { getUser: async () => ({ data: { user: { id: "admin" } } }) },
+      rpc(name) {
+        if (name === "current_admin_mfa_status") return Promise.resolve({ data: mfa });
+        assert.equal(name, "read_own_profile");
+        return query({ data: { role: "admin", is_super_admin: isSuper, permissions: ["view_orders"] } });
+      },
+    }) },
+    "next/navigation": {
+      redirect(path) { throw Object.assign(new Error("redirect"), { path }); },
+    },
+  });
+  const paymentCalls = [];
+  const staffChanges = [];
+  const privileged = {
+    from(table) {
+      if (table === "orders") return query({ data: { id: "order", status: "pending", payment_method: "cliq", payment_proof: "student/proof.png" } });
+      assert.equal(table, "profiles");
+      return {
+        update(values) { staffChanges.push(values); return this; },
+        eq() { return this; },
+        async select() { return { data: [{ id: "staff" }] }; },
+      };
+    },
+    storage: { from: () => ({ createSignedUrl: async () => ({ data: { signedUrl: "https://proof.example.test" } }) }) },
+    async rpc(name, args) { paymentCalls.push([name, args.p_order_id]); return {}; },
+  };
+  const mocks = {
+    "@/lib/auth/admin-access": auth,
+    "@/lib/supabase/server": {},
+    "@/lib/supabase/admin": { createAdminClient() { privilegedClients++; return privileged; } },
+    "@/lib/permissions": { PERMISSION_KEYS: ["view_orders"] },
+    "next/cache": { revalidatePath() {} },
+  };
+  const orders = load("app/actions/admin-orders.ts", mocks, { CLIQ_RECEIVER_ID: "fixture" });
+  const staff = load("app/admin/staff/actions.ts", mocks);
+  const changes = [
+    () => orders.updateOrderStatus("order", "paid"),
+    () => orders.updateOrderStatus("order", "failed"),
+    () => staff.setAdminPermissions("staff", ["view_orders"]),
+    () => staff.promoteToAdmin("staff@example.test", ["view_orders"]),
+    () => staff.revokeAdmin("staff"),
+  ];
+  for (mfa of ["optional", "verify"]) {
+    for (const change of changes) {
+      await assert.rejects(change(), error => error.path === "/admin-security");
+    }
+  }
+  mfa = "ready";
+  isSuper = false;
+  for (const change of changes) {
+    await assert.rejects(change(), error => error.path === "/admin");
+  }
+  assert.equal(privilegedClients, 0);
+
+  isSuper = true;
+  assert.equal((await orders.updateOrderStatus("order", "paid")).error, "invalidSettlement");
+  const settlement = { receiverId: "fixture", bankReference: "REF-001", amount: "25.00", currency: "USD" };
+  assert.equal((await orders.updateOrderStatus("order", "paid", settlement)).success, true);
+  assert.deepEqual(paymentCalls, [["fulfill_verified_cliq_order", "order"]]);
+  assert.equal((await staff.setAdminPermissions("staff", ["view_orders"])).ok, true);
+  assert.deepEqual(Array.from(staffChanges[0].permissions), ["view_orders"]);
+});
+
 test("Admin login recognizes a session whose profile is blocked until MFA", async () => {
   const { loginWithIdentifier } = load("app/actions/login.ts", {
+    "@/lib/auth/login-budget": { consumeLoginAttempt: async () => true },
     "@/lib/resolve-login-identifier": { resolveLoginIdentifier: async () => "admin@example.test" },
     "@/lib/supabase/server": { createClient: async () => ({
       auth: { signInWithPassword: async () => ({ data: { user: { id: "admin" } } }) },
@@ -65,6 +135,7 @@ test("Admin login recognizes a session whose profile is blocked until MFA", asyn
 test("Student login restores private booking only for a valid course ID", async () => {
   const courseId = "a1000000-0000-4000-8000-000000000001";
   const { loginWithIdentifier } = load("app/actions/login.ts", {
+    "@/lib/auth/login-budget": { consumeLoginAttempt: async () => true },
     "@/lib/resolve-login-identifier": { resolveLoginIdentifier: async () => "student@example.test" },
     "@/lib/supabase/server": { createClient: async () => ({
       auth: { signInWithPassword: async () => ({ data: { user: { id: "student" } } }) },
@@ -75,6 +146,91 @@ test("Student login restores private booking only for a valid course ID", async 
   for (const invalid of [null, "https://example.test", `${courseId}/other`, [courseId]]) {
     assert.equal((await loginWithIdentifier("student", "fixture", invalid)).bookingPath, undefined);
   }
+});
+
+test("Login bounds raw input and spends the budget before resolving an account", async () => {
+  const calls = [];
+  let allow = false;
+  const { loginWithIdentifier } = load("app/actions/login.ts", {
+    "@/lib/auth/login-budget": { async consumeLoginAttempt() { calls.push("budget"); return allow; } },
+    "@/lib/resolve-login-identifier": { async resolveLoginIdentifier() { calls.push("resolve"); return "student@example.test"; } },
+    "@/lib/supabase/server": { createClient: async () => ({
+      auth: { async signInWithPassword({ options }) {
+        calls.push(options.captchaToken);
+        return { data: { user: { id: "student" } } };
+      } },
+      from: () => query({ data: { role: "student" } }),
+    }) },
+  });
+
+  for (const [identifier, password] of [[{}, "pass"], ["a".repeat(321), "pass"], ["user", "ع".repeat(513)], ["user", ""]]) {
+    assert.equal((await loginWithIdentifier(identifier, password)).error, "invalid");
+  }
+  assert.deepEqual(calls, []);
+  assert.equal((await loginWithIdentifier("user", "pass")).error, "invalid");
+  assert.deepEqual(calls, ["budget"]);
+  allow = true;
+  assert.equal((await loginWithIdentifier("user", "pass", null, "captcha-fixture")).role, "student");
+  assert.deepEqual(calls, ["budget", "budget", "resolve", "captcha-fixture"]);
+});
+
+test("The login rate limiter normalizes account and IPv6 digests and ignores forwarded headers", async () => {
+  let edgeIp = "2001:db8::1";
+  let forwarded = "192.0.2.1";
+  const budgets = [];
+  const { consumeLoginAttempt } = load("lib/auth/login-budget.ts", {
+    "server-only": {},
+    "next/headers": { headers: async () => new Headers({ "cf-connecting-ip": edgeIp, "x-forwarded-for": forwarded }) },
+    "@/lib/supabase/admin": { createAdminClient: () => ({ async rpc(name, args) {
+      assert.equal(name, "consume_login_attempt");
+      budgets.push(args);
+      return { data: true };
+    } }) },
+  }, { LOGIN_RATE_LIMIT_SECRET: "unit-test-secret" }, { Headers, crypto: webcrypto });
+
+  await consumeLoginAttempt("  USER@example.test ");
+  edgeIp = "2001:0db8:0000:0000:0000:0000:0000:0001";
+  forwarded = "192.0.2.2";
+  await consumeLoginAttempt("user@example.test");
+  assert.deepEqual(budgets[1], budgets[0]);
+  assert.match(budgets[0].p_ip_digest, /^[0-9a-f]{64}$/);
+  assert.match(budgets[0].p_account_digest, /^[0-9a-f]{64}$/);
+  assert.notEqual(budgets[0].p_ip_digest, budgets[0].p_account_digest);
+});
+
+test("Request-level auth refresh propagates every cookie and cache header", async () => {
+  const requestValues = new Map([["sb-fixture-auth-token.0", "old"]]);
+  const request = {
+    cookies: {
+      getAll: () => [...requestValues].map(([name, value]) => ({ name, value })),
+      set: (name, value) => requestValues.set(name, value),
+    },
+    headers: new Headers(),
+  };
+  const writes = [];
+  const { proxy } = load("proxy.ts", {
+    "@/lib/supabase/cookie-options": { authCookieOptions: { secure: true } },
+    "@supabase/ssr": { createServerClient(_url, _key, { cookies }) {
+      return { auth: { async getClaims() {
+        cookies.setAll([
+          { name: "sb-fixture-auth-token.0", value: "fresh", options: { secure: true } },
+          { name: "sb-fixture-auth-token.1", value: "second", options: { secure: true } },
+        ], { Pragma: "no-cache" });
+      } } };
+    } },
+    "next/server": { NextResponse: { next(options) {
+      assert.deepEqual([...options.request.headers], [...request.headers]);
+      return { headers: new Headers(), cookies: { set: (...args) => writes.push(args) } };
+    } } },
+  }, {}, { Headers });
+
+  const result = await proxy(request);
+  assert.equal(requestValues.get("sb-fixture-auth-token.0"), "fresh");
+  assert.equal(requestValues.get("sb-fixture-auth-token.1"), "second");
+  assert.equal(writes.length, 2);
+  assert.equal(writes[0][2].secure, true);
+  assert.equal(result.headers.get("cache-control"), "private, no-store");
+  assert.equal(result.headers.get("pragma"), "no-cache");
 });
 
 function courseAccess({ user = { id: "assigned-teacher" }, profile = { role: "teacher" }, assigned = true, authError = null, profileError = null, assignmentError = null } = {}) {
@@ -147,6 +303,7 @@ test("A demoted teacher cannot invoke a lesson edit or prepare an upload with an
   let privilegedClients = 0, providerRequests = 0;
   const mocks = {
     "@/lib/auth/can-manage-course": { canManageCourse },
+    "@/lib/meeting-url": load("lib/meeting-url.ts"),
     "@/lib/supabase/admin": { createAdminClient() { privilegedClients++; throw new Error("Must not access privileged data"); } },
     "@/lib/lesson-video": {},
     "next/cache": { revalidatePath() {} },
@@ -403,4 +560,71 @@ test("Teacher avatar deletion uses the caller's storage RLS instead of the servi
   await actions.deleteTeacherAvatar("teacher");
   assert.equal(callerDeletes, 1);
   assert.equal(cleared, true);
+});
+
+test("Report-only pilot issues fresh script nonces and removes incoming CSP headers", async () => {
+  let forwarded;
+  const { proxy } = load("proxy.ts", {
+    "@/lib/supabase/cookie-options": { authCookieOptions: {} },
+    "next/server": { NextResponse: { next(options) {
+      forwarded = options?.request.headers;
+      return { headers: new Headers() };
+    } } },
+  }, { NODE_ENV: "production" }, { Headers, crypto: webcrypto });
+  const request = {
+    nextUrl: new URL("https://example.test/login"), method: "GET",
+    headers: new Headers({ accept: "text/html", "content-security-policy": "untrusted" }),
+    cookies: { getAll: () => [] },
+  };
+  const first = await proxy(request);
+  const policy = first.headers.get("content-security-policy-report-only");
+  assert.match(policy, /nonce-[a-f0-9]{32}/);
+  assert.equal(forwarded.get("content-security-policy-report-only"), policy);
+  assert.equal(forwarded.has("content-security-policy"), false);
+  assert.equal(first.headers.get("cache-control"), "private, no-store");
+  assert.notEqual((await proxy(request)).headers.get("content-security-policy-report-only"), policy);
+  request.nextUrl.pathname = "/api/data";
+  assert.equal((await proxy(request)).headers.has("content-security-policy-report-only"), false);
+});
+
+test("CSP collector discards URL secrets and bounds the request before parsing", async () => {
+  const logs = [];
+  const { POST } = load("app/api/security/csp-report/route.ts", {
+    "@/lib/upload-bytes": load("lib/upload-bytes.ts"),
+  }, {}, { console: { info: (...fields) => logs.push(fields) } });
+  const make = (body, origin) => new Request("https://example.test/api/security/csp-report", {
+    method: "POST", headers: { "content-type": "application/csp-report", origin }, body,
+  });
+  const report = JSON.stringify({ "csp-report": {
+    "document-uri": "https://example.test/reset-password?code=private",
+    disposition: "report", "effective-directive": "script-src-elem", "blocked-uri": "inline",
+  } });
+  assert.equal((await POST(make(report, "https://example.test"))).status, 204);
+  assert.deepEqual(logs, [["CSP script report", "inline"]]);
+  assert.equal((await POST(make(report, "https://other.test"))).status, 403);
+  assert.equal((await POST(make("a".repeat(8193), "https://example.test"))).status, 413);
+});
+
+test("Live join reads through current RLS on each click and never caches the meeting destination", async () => {
+  const id = "10000000-0000-4000-8000-000000000001";
+  const lessonId = "20000000-0000-4000-8000-000000000001";
+  const filters = [];
+  let row = { content_url: "https://meet.google.com/abc-defg-hij" };
+  const { GET } = load("app/courses/[id]/lessons/[lessonId]/join/route.ts", {
+    "@/lib/meeting-url": load("lib/meeting-url.ts"),
+    "@/lib/supabase/server": { createClient: async () => ({ from(table) {
+      assert.equal(table, "lessons");
+      return { select() { return this; }, eq(key, value) { filters.push([key, value]); return this; },
+        maybeSingle: async () => ({ data: row, error: null }) };
+    } }) },
+  });
+  const join = () => GET(null, { params: Promise.resolve({ id, lessonId }) });
+  const approved = await join();
+  assert.equal(approved.status, 303);
+  assert.equal(approved.headers.get("location"), row.content_url);
+  assert.equal(approved.headers.get("cache-control"), "private, no-store");
+  assert.deepEqual(filters, [["id", lessonId], ["lesson_type", "live"], ["sections.course_id", id]]);
+  for (row of [null, { content_url: "https://unapproved.test/meeting" }]) {
+    assert.equal((await join()).headers.get("location"), `/courses/${id}/lessons/${lessonId}`);
+  }
 });

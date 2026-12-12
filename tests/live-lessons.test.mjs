@@ -15,6 +15,7 @@ function load(path, mocks) {
   return loaded.exports;
 }
 const video = load('../lib/lesson-video.ts', {});
+const meeting = load('../lib/meeting-url.ts', {});
 function actions() {
   const inserted = [];
   const db = { from: table => ({
@@ -27,6 +28,7 @@ function actions() {
     '@/lib/supabase/admin': { createAdminClient: () => db },
     '@/lib/auth/can-manage-course': { canManageCourse: async () => true },
     '@/lib/lesson-video': video,
+    '@/lib/meeting-url': meeting,
   });
   return { ...api, inserted };
 }
@@ -46,9 +48,21 @@ test('Teacher creates a live Zoom lesson without any YouTube fields', async () =
 });
 test('Live meeting URL is still required, and recorded YouTube still validates its own URL', async () => {
   const a = actions();
-  await assert.rejects(a.teacherCreateLesson('section', 'course', form('live')), /رابط الجلسة/);
+  await assert.rejects(a.teacherCreateLesson('section', 'course', form('live')), /أدخل رابط HTTPS/);
   await assert.rejects(a.teacherCreateLesson('section', 'course', form('recorded')));
   assert.equal(a.inserted.length, 0);
+});
+test('Meeting URLs require HTTPS, a trusted meeting host, and no credentials', async () => {
+  for (const url of ['http://zoom.us/j/1', 'https://zoom.us.example/j/1',
+    'https://guest@zoom.us/j/1', 'https://zoom.us:444/j/1', 'javascript:alert(0)']) {
+    assert.equal(meeting.parseMeetingUrl(url), null);
+    const teacher = actions();
+    await assert.rejects(teacher.teacherCreateLesson('section', 'course', form('live', url)), /HTTPS/);
+    assert.equal(teacher.inserted.length, 0);
+  }
+  for (const url of ['https://us02web.zoom.us/j/123', 'https://meet.google.com/abc-defg-hij', 'https://teams.live.com/meet/1']) {
+    assert.equal(meeting.parseMeetingUrl(url), url);
+  }
 });
 test('Switching lesson type removes required recorded-video fields for live sessions', () => {
   for (const type of ['recorded', 'live']) {

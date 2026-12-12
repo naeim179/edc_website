@@ -115,6 +115,64 @@ do $$ begin
   if not exists(select 1 from storage.objects where name='teachers/two.jpg') then raise exception 'Foreign image deleted'; end if;
   if (select username from public.profiles where id='00000000-0000-4000-8000-000000000001') <> 'Student.Renamed' then raise exception 'Username update not saved'; end if;
 end $$;
+-- Batched curriculum metadata is aggregated only from the caller's own enrollments.
+insert into public.courses(id,title,is_published,is_free,price,course_type)
+values('10000000-0000-4000-8000-000000000003','Other catalog course',true,false,10,'group');
+insert into public.enrollments(id,student_id,course_id) values
+ ('a5000000-0000-4000-8000-000000000001','00000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001'),
+ ('a5000000-0000-4000-8000-000000000002','00000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003');
+insert into public.lesson_progress(enrollment_id,lesson_id,is_completed)
+values('a5000000-0000-4000-8000-000000000001','30000000-0000-4000-8000-000000000001',true);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',true);
+do $$
+declare
+  course_a constant uuid := '10000000-0000-4000-8000-000000000001';
+  course_b constant uuid := '10000000-0000-4000-8000-000000000003';
+begin
+  if not exists (select 1 from public.my_course_lesson_metadata(array[course_a,course_b])
+    where course_id=course_a and total_lessons=2 and completed_lessons=1
+      and next_lesson_id='30000000-0000-4000-8000-000000000002') then
+    raise exception 'Dashboard curriculum did not report the expected progress';
+  end if;
+  if exists (select 1 from public.my_course_lesson_metadata(array[course_a,course_b]) where course_id=course_b)
+     or exists (select 1 from public.my_course_lesson_metadata(array_fill(course_b,array[100]) || course_a))
+     or exists (select 1 from public.get_course_lesson_counts(array_fill(course_a,array[100]) || course_b) where course_id=course_b) then
+    raise exception 'Curriculum RPC leaked another enrollment or did not cap input';
+  end if;
+  if has_function_privilege('anon','public.my_course_lesson_metadata(uuid[])','execute')
+    or has_function_privilege('authenticated','public.consume_login_attempt(text,text)','execute') then
+    raise exception 'Login or curriculum RPC has broad access';
+  end if;
+end $$;
+reset role;
+
+-- Explicitly exercise both budgets as the trusted backend role.
+set local role service_role;
+do $$
+declare
+  ip constant text := repeat('a',64);
+  account constant text := repeat('b',64);
+begin
+  for n in 1..8 loop
+    if not public.consume_login_attempt(md5(n::text) || md5(n::text), account) then
+      raise exception 'Account quota was reached too early';
+    end if;
+  end loop;
+  if public.consume_login_attempt(repeat('c',64), account) then
+    raise exception 'A different IP bypassed the account limit';
+  end if;
+  for n in 1..50 loop
+    if not public.consume_login_attempt(ip, md5((100+n)::text) || md5((100+n)::text)) then
+      raise exception 'IP quota was reached too early';
+    end if;
+  end loop;
+  if public.consume_login_attempt(ip, repeat('d',64)) then
+    raise exception 'A different account bypassed the IP limit';
+  end if;
+end $$;
+reset role;
+
 set local role service_role;
 do $$ begin
   if public.get_email_by_username('STUDENT.RENAMED') <> 'one@example.test' then raise exception 'Backend username login lookup failed'; end if;

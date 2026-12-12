@@ -1,9 +1,12 @@
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { fulfillPaymentByTranRef } from "@/lib/payments";
+import { checkoutCookieName } from "@/lib/checkout-recovery-cookie";
+import CheckoutStatusRefresh from "@/components/CheckoutStatusRefresh";
 import CliqPaymentUpload from "@/components/CliqPaymentUpload";
 import { translations } from "@/lib/i18n";
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 type SearchParams = {
   tranRef?: string;
@@ -22,115 +25,66 @@ export default async function CheckoutSuccessPage({
   const language = cookieStore.get("app-language")?.value === "en" ? "en" : "ar";
   const copy = translations[language].checkoutResult;
 
-  let isCliq = false;
-  let cliqCancelled = false;
-  let proofSubmitted = false;
-  let cliqAmount: string | null = null;
-
   const cliqAlias = process.env.CLIQ_ALIAS?.trim();
   const cliqAccountName = process.env.CLIQ_ACCOUNT_NAME?.trim();
   const cliqReady = Boolean(cliqAlias && cliqAccountName);
-
-  const orderId =
-    params.order ?? null;
-
-  let paid = false;
-
-  let courseId:
-    string | null =
-    params.course ?? null;
-
-  let expiresAt:
-    string | null = null;
-
-  let autoRenew = false;
-
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (params.method === "cliq" && orderId && user) {
-    const { data: cliqOrder } = await supabase.from("orders")
-      .select("course_id,status,payment_proof,cliq_cancelled_at,amount,currency")
-      .eq("id", orderId).eq("user_id", user.id)
-      .eq("payment_method", "cliq").eq("source", "manual").maybeSingle();
-    if (cliqOrder) {
-      courseId = cliqOrder.course_id;
-      cliqAmount = `${Number(cliqOrder.amount).toFixed(2)} ${cliqOrder.currency}`;
-      isCliq = cliqOrder.status === "pending";
-      proofSubmitted = Boolean(cliqOrder.payment_proof);
-      cliqCancelled = cliqOrder.status === "failed" && Boolean(cliqOrder.cliq_cancelled_at);
-      if (cliqOrder.status === "paid") {
-        paid = true;
-        const { data: subscription } = await supabase.from("subscriptions")
-          .select("expires_at,auto_renew").eq("student_id", user.id)
-          .eq("course_id", courseId).maybeSingle();
-        expiresAt = subscription?.expires_at ?? null;
-        autoRenew = Boolean(subscription?.auto_renew);
+  function ownedOrders(userId: string) {
+    return supabase.from("orders")
+      .select("id,course_id,status,payment_method,source,payment_proof,cliq_cancelled_at,paytabs_closed_cancelled_at,amount,currency")
+      .eq("user_id", userId);
+  }
+
+  let order = null;
+  if (user && typeof params.order === "string" && UUID.test(params.order)) {
+    const query = ownedOrders(user.id).eq("id", params.order);
+    if (params.method === "cliq") query.eq("payment_method", "cliq").eq("source", "manual");
+    const result = await query.maybeSingle();
+    if (result.error) throw new Error("Unable to read checkout status");
+    order = result.data;
+  } else if (user && params.method !== "cliq") {
+    const ref = typeof params.tranRef === "string" && params.tranRef.trim() && params.tranRef.length <= 256
+      ? params.tranRef : null;
+    if (ref) {
+      const result = await ownedOrders(user.id).eq("payment_method", "paytabs").eq("paytabs_tran_ref", ref).maybeSingle();
+      if (result.error) throw new Error("Unable to read checkout status");
+      order = result.data;
+    }
+    if (!order) {
+      const prefix = checkoutCookieName("");
+      const course = typeof params.course === "string" && UUID.test(params.course) ? params.course : null;
+      const candidates = cookieStore.getAll()
+        .filter(({ name, value }) => name.startsWith(prefix) && UUID.test(name.slice(prefix.length)) &&
+          UUID.test(value) && (!course || name === checkoutCookieName(course)));
+      if (candidates.length === 1) {
+        const candidate = candidates[0];
+        const result = await ownedOrders(user.id).eq("id", candidate.value)
+          .eq("course_id", candidate.name.slice(prefix.length)).eq("payment_method", "paytabs").maybeSingle();
+        if (result.error) throw new Error("Unable to read checkout status");
+        order = result.data;
       }
     }
   }
 
-  if (params.tranRef && user) {
-    for (
-      let attempt = 0;
-      attempt < 5;
-      attempt++
-    ) {
-      try {
-        const result =
-          await fulfillPaymentByTranRef(
-            params.tranRef,
-            null,
-            user.id
-          );
+  const orderId = order?.id ?? null;
+  const courseId = order?.course_id ?? null;
+  const paid = order?.status === "paid";
+  const pending = order?.status === "pending";
+  const isCliq = order?.payment_method === "cliq" && pending;
+  const proofSubmitted = Boolean(order?.payment_proof);
+  const cliqAmount = isCliq && order ? `${Number(order.amount).toFixed(2)} ${order.currency}` : null;
+  const cliqCancelled = order?.payment_method === "cliq" && order.status === "failed" && Boolean(order.cliq_cancelled_at);
+  const cancelled = order?.payment_method === "paytabs" && order.status === "failed" && Boolean(order.paytabs_closed_cancelled_at);
 
-        if (result.paid) {
-          paid = true;
-
-          courseId =
-            result.courseId;
-
-          expiresAt =
-            result.expiresAt;
-
-          autoRenew =
-            result.autoRenew;
-
-          break;
-        }
-      } catch {
-        // قد تكون العملية ما زالت قيد المعالجة
-      }
-
-      if (attempt < 4) {
-        await new Promise(
-          (resolve) =>
-            setTimeout(
-              resolve,
-              1000
-            )
-        );
-      }
-    }
-  }
-
-
-  // The return URL is user editable: only show confirmed cancellation for
-  // this signed-in student's order after a verified database closure.
-  let cancelled = false;
-  if (!paid && params.cancelled === "1" && orderId && user) {
-    const { data: cancelledOrder } = await supabase
-      .from("orders")
-      .select("course_id,paytabs_closed_cancelled_at")
-      .eq("id", orderId)
-      .eq("user_id", user.id)
-      .eq("payment_method", "paytabs")
-      .eq("status", "failed")
-      .maybeSingle();
-    if (cancelledOrder?.paytabs_closed_cancelled_at) {
-      cancelled = true;
-      courseId = cancelledOrder.course_id;
-    }
+  let expiresAt: string | null = null;
+  let autoRenew = false;
+  if (paid && user && courseId) {
+    const { data: subscription } = await supabase.from("subscriptions").select("expires_at,auto_renew")
+      .eq("student_id", user.id).eq("course_id", courseId).maybeSingle();
+    expiresAt = subscription?.expires_at ?? null;
+    autoRenew = Boolean(subscription?.auto_renew);
   }
 
   // Group courses can retry checkout directly.
@@ -337,14 +291,20 @@ export default async function CheckoutSuccessPage({
             </Link>
           )}
         </>
+      ) : pending && orderId ? (
+        <>
+          <h1 className="mb-4 text-2xl font-bold text-[var(--brand-ink)]">{copy.pendingTitle}</h1>
+          <p className="mb-5 text-[var(--brand-text-muted)]">{copy.pendingDescription}</p>
+          <CheckoutStatusRefresh key={orderId} label={copy.refreshStatus} />
+        </>
       ) : (
         <>
           <h1 className="text-2xl font-bold text-[var(--brand-danger)] mb-4">
-            {copy.unconfirmedTitle}
+            {order?.status === "failed" ? copy.failedTitle : copy.unconfirmedTitle}
           </h1>
 
           <p className="text-slate-500 mb-6">
-            {copy.unconfirmedDescription}
+            {order?.status === "failed" ? copy.failedDescription : copy.unconfirmedDescription}
           </p>
 
           <Link

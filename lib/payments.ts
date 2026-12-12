@@ -1,5 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
-import { queryTransaction } from "@/lib/paytabs";
+import { queryTransaction, queryTransactionsByCart } from "@/lib/paytabs";
 
 function unpaidResult() {
   return {
@@ -12,12 +12,87 @@ function unpaidResult() {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+type ProviderTransaction = {
+  tran_ref?: string;
+  tran_type?: string;
+  cart_id?: string;
+  cart_amount?: number | string;
+  cart_currency?: string;
+  original_tran_ref?: string;
+  previous_tran_ref?: string;
+  payment_result?: { response_status?: string };
+};
+
+function transactionType(transaction: ProviderTransaction | null | undefined) {
+  return typeof transaction?.tran_type === "string" ? transaction.tran_type.trim().toLowerCase() : "";
+}
+
+function isApprovedSale(transaction: ProviderTransaction | null) {
+  const type = transactionType(transaction);
+  return (type === "sale" || type === "capture") && transaction?.payment_result?.response_status === "A";
+}
+
+async function recordReversal(transaction: ProviderTransaction, eventRef: string, kind: "refund" | "dispute") {
+  const admin = createAdminClient();
+  const review = async (reason: string) => {
+    const { error } = await admin.from("paytabs_fulfillment_reviews").upsert(
+      { tran_ref: eventRef, reason },
+      { onConflict: "tran_ref", ignoreDuplicates: true },
+    );
+    if (error) throw new Error(error.message);
+    return unpaidResult();
+  };
+
+  const amount = String(transaction.cart_amount ?? "");
+  const currency = typeof transaction.cart_currency === "string" ? transaction.cart_currency.toUpperCase() : "";
+  if (!/^\d{1,10}(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+    return review("PAYTABS_REVERSAL_INVALID_AMOUNT_OR_CURRENCY");
+  }
+
+  let cartId = transaction.cart_id;
+  let originalRef = transaction.original_tran_ref ?? transaction.previous_tran_ref;
+  if (typeof originalRef === "string" && originalRef && originalRef !== eventRef && originalRef.length <= 256) {
+    const original: ProviderTransaction = await queryTransaction(originalRef);
+    if (original?.tran_ref !== originalRef || !isApprovedSale(original) || (cartId && cartId !== original.cart_id)) {
+      return review("PAYTABS_REVERSAL_ORIGINAL_MISMATCH");
+    }
+    cartId = original.cart_id;
+  } else if (typeof cartId === "string" && UUID.test(cartId)) {
+    // PayTabs's documented refund response can omit the original reference.
+    // Only a cart containing this refund and exactly one approved sale is unambiguous.
+    const response = await queryTransactionsByCart(cartId);
+    const rows: ProviderTransaction[] = Array.isArray(response) ? response : response?.transactions;
+    if (!Array.isArray(rows) || !rows.some(row => row?.cart_id === cartId && row.tran_ref === eventRef && transactionType(row) === transactionType(transaction))) {
+      throw new Error("PayTabs reversal is not yet visible in the cart query");
+    }
+    const originals = rows.filter(row => row?.cart_id === cartId && isApprovedSale(row));
+    if (originals.length !== 1) return review("PAYTABS_REVERSAL_ORIGINAL_AMBIGUOUS");
+    originalRef = originals[0].tran_ref;
+  }
+
+  if (typeof cartId !== "string" || !UUID.test(cartId) ||
+    typeof originalRef !== "string" || !originalRef.trim() || originalRef.length > 256 || originalRef === eventRef) {
+    return review("PAYTABS_REVERSAL_REFERENCE_MISSING");
+  }
+
+  const { error } = await admin.rpc("record_verified_paytabs_reversal", {
+    p_event_id: eventRef, p_original_ref: originalRef, p_cart_id: cartId,
+    p_kind: kind, p_amount: amount, p_currency: currency,
+  });
+  if (error?.message === "PAYTABS_REVERSAL_AMOUNT_MISMATCH" || error?.message === "PAYTABS_REVERSAL_EVENT_CONFLICT") {
+    return review(error.message);
+  }
+  if (error) throw new Error(error.message); // A late sale or temporary failure must be retried.
+  return unpaidResult();
+}
+
 // Only PayTabs's server-side /payment/query response is used as evidence
 // of approval. Return URLs and callback bodies are never trusted as proof.
 export async function fulfillPaymentByTranRef(
   tranRef: string,
   callbackToken?: string | null,
-  expectedUserId?: string | null
+  expectedUserId?: string | null,
+  signedWebhook = false,
 ) {
   if (typeof tranRef !== "string" || !tranRef.trim() || tranRef.length > 256) return unpaidResult();
 
@@ -35,6 +110,12 @@ export async function fulfillPaymentByTranRef(
     // Another transaction on the same page may still succeed later.
     return unpaidResult();
   }
+
+  const type = transactionType(result);
+  if (type === "refund" || type === "chargeback" || type === "dispute") {
+    return signedWebhook ? recordReversal(result, tranRef, type === "refund" ? "refund" : "dispute") : unpaidResult();
+  }
+  if (type && !isApprovedSale(result)) return unpaidResult();
 
   const admin = createAdminClient();
 

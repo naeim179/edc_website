@@ -19,6 +19,14 @@ insert into course_instructors(course_id,teacher_id) values('69100000-0000-4000-
 insert into orders(id,user_id,course_id,amount,currency,status,payment_method) values
  ('69200000-0000-4000-8000-000000000001','69000000-0000-4000-8000-000000000001','69100000-0000-4000-8000-000000000001',20,'USD','failed','cliq'),
  ('69200000-0000-4000-8000-000000000002','69000000-0000-4000-8000-000000000002','69100000-0000-4000-8000-000000000002',20,'USD','failed','cliq');
+do $$ begin
+ if not exists (select 1 from storage.buckets where id='images' and file_size_limit=5242880
+   and allowed_mime_types=array['image/jpeg','image/png','image/webp'])
+   or not exists (select 1 from storage.buckets where id='payment-proofs' and file_size_limit=5242880
+   and allowed_mime_types=array['image/jpeg','image/png']) then
+   raise exception 'Image or proof bucket limits are missing';
+ end if;
+end $$;
 set local role anon;
 do $$ begin
  if has_function_privilege(current_user,'public.support_list_tickets(boolean,text,text,text,text,text,integer)','execute') then raise exception 'Anonymous can list support'; end if;
@@ -37,11 +45,34 @@ do $$ declare id uuid:=current_setting('test.support_ticket')::uuid; r jsonb; a 
  begin perform support_reply(id,gen_random_uuid(),'Secret',true);raise exception 'Student can add internal note';exception when insufficient_privilege then null;end;
  begin perform support_update_ticket(id,1,'resolved','normal');raise exception 'Student can resolve';exception when insufficient_privilege then null;end;
  begin perform support_list_tickets(true);raise exception 'Student gets admin queue';exception when insufficient_privilege then null;end;
+ begin
+  insert into storage.objects(bucket_id,name) values('images','profiles/direct.jpg');
+  raise exception 'Direct image upload accepted';
+ exception when insufficient_privilege then null; end;
+ begin
+  insert into storage.objects(bucket_id,name) values('payment-proofs',auth.uid()::text||'/proof.jpg');
+  raise exception 'Direct payment-proof upload accepted';
+ exception when insufficient_privilege then null; end;
  a:=support_reserve_file(id,'proof.pdf','application/pdf',10);
  perform set_config('test.support_file',a->>'id',true);
  perform set_config('test.support_path',a->>'path',true);
  begin perform support_finish_file((a->>'id')::uuid);raise exception 'Absent storage file accepted';exception when others then if sqlerrm<>'SUPPORT_ATTACHMENT_INVALID' then raise;end if;end;
- insert into storage.objects(bucket_id,name) values('support-files',a->>'path');
+ begin
+  insert into storage.objects(bucket_id,name) values('support-files',a->>'path');
+  raise exception 'Direct support upload accepted';
+ exception when insufficient_privilege then null; end;
+ execute 'reset role';
+ insert into storage.objects(bucket_id,name,metadata)
+ values('support-files',a->>'path',jsonb_build_object('mimetype','application/pdf','size',9));
+ execute 'set local role authenticated';
+ begin
+  perform support_finish_file((a->>'id')::uuid);
+  raise exception 'Size mismatch accepted';
+ exception when others then if sqlerrm<>'SUPPORT_ATTACHMENT_INVALID' then raise; end if; end;
+ execute 'reset role';
+ update storage.objects set metadata=jsonb_build_object('mimetype','application/pdf','size',10)
+ where bucket_id='support-files' and name=a->>'path';
+ execute 'set local role authenticated';
  perform support_finish_file((a->>'id')::uuid);
  perform support_reply(id,'69300000-0000-4000-8000-000000000002','Here is the proof.',false,array[(a->>'id')::uuid]);
  perform support_reply(id,'69300000-0000-4000-8000-000000000002','Retry same submission',false,array[(a->>'id')::uuid]);
@@ -77,7 +108,10 @@ do $$ declare id uuid:=current_setting('test.support_ticket')::uuid; r jsonb; v 
  perform support_update_ticket(id,v,'waiting_user','high','69000000-0000-4000-8000-000000000004');
  begin perform support_update_ticket(id,v,'resolved','normal');raise exception 'Stale update accepted';exception when others then if sqlerrm<>'SUPPORT_STALE' then raise;end if;end;
  a:=support_reserve_file(id,'staff-private.png','image/png',8);
- insert into storage.objects(bucket_id,name) values('support-files',a->>'path');
+ execute 'reset role';
+ insert into storage.objects(bucket_id,name,metadata)
+ values('support-files',a->>'path',jsonb_build_object('mimetype','image/png','size',8));
+ execute 'set local role authenticated';
  perform support_finish_file((a->>'id')::uuid);
  perform support_reply(id,gen_random_uuid(),'INTERNAL_STAFF_ONLY',true,array[(a->>'id')::uuid]);
  perform support_reply(id,gen_random_uuid(),'Please confirm your transaction reference.',false);

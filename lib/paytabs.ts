@@ -137,7 +137,7 @@ export async function createPaymentPage(
           `${params.siteUrl}/api/payments/webhook`,
 
         return:
-          `${params.siteUrl}/api/payments/return`,
+          `${params.siteUrl}/api/payments/return?order=${encodeURIComponent(params.orderId)}`,
       }),
     }
   );
@@ -154,9 +154,15 @@ export async function createPaymentPage(
   return data.redirect_url as string;
 }
 
-export async function queryTransaction(
-  tranRef: string
-) {
+export function queryTransaction(tranRef: string) {
+  return queryPayments({ tran_ref: tranRef });
+}
+
+export function queryTransactionsByCart(cartId: string) {
+  return queryPayments({ cart_id: cartId });
+}
+
+async function queryPayments(query: { tran_ref: string } | { cart_id: string }) {
   const res = await fetch(
     `${PAYTABS_BASE_URL}/payment/query`,
     {
@@ -168,7 +174,7 @@ export async function queryTransaction(
       },
       body: JSON.stringify({
         profile_id: Number(PROFILE_ID),
-        tran_ref: tranRef,
+        ...query,
       }),
     }
   );

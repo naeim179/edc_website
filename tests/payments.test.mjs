@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 import { createHmac, webcrypto } from 'node:crypto';
+import { createClient } from '@supabase/supabase-js';
+import jwt from 'jsonwebtoken';
 import ts from 'typescript';
 const require = createRequire(import.meta.url);
 function load(file, mocks = {}, env = {}, globals = {}) {
@@ -141,26 +143,37 @@ const checkoutTranslations = {
  ar: load('lib/i18n/ar.ts').ar,
  en: load('lib/i18n/en.ts').en,
 };
-function checkoutResult({closed=false,owner=true,signedIn=true,language}={}) {
- const filters={};const client={auth:{getUser:async()=>({data:{user:signedIn?{id:'student'}:null}})},from:()=>({
-  select(){return this;},eq(key,value){filters[key]=value;return this;},async maybeSingle(){return {data:owner&&closed?{course_id:'course',paytabs_closed_cancelled_at:'2026-11-07'}:null};}
+const persistedOrderId = 'b0000000-0000-4000-8000-000000000001';
+function checkoutResult({closed=false,owner=true,signedIn=true,language,status,byCookie=false}={}) {
+ const filters={};const client={auth:{getUser:async()=>({data:{user:signedIn?{id:'student'}:null}})},from:table=>({
+  select(){return this;},eq(key,value){if(table==='orders')filters[key]=value;return this;},async maybeSingle(){
+    if(table==='courses')return {data:{course_type:'group'}};
+    return {data:owner&&(closed||status)?{
+      id:persistedOrderId,course_id:'c0000000-0000-4000-8000-000000000001',status:status??'failed',
+      payment_method:'paytabs',paytabs_closed_cancelled_at:closed?'2026-11-07':null,
+    }:null};
+  }
  })};
  const page=load('app/checkout/success/page.tsx',{
   '@/lib/supabase/server': {createClient:async()=>client},
-  '@/lib/payments': {},
+  '@/lib/checkout-recovery-cookie': {checkoutCookieName:course=>'checkout-return-'+course},
   '@/lib/i18n': {translations:checkoutTranslations},
   '@/components/CliqPaymentUpload': {__esModule:true,default:()=>null},
-  'next/headers': {cookies:async()=>({get:()=>language?{value:language}:undefined})},
+  '@/components/CheckoutStatusRefresh': {__esModule:true,default:()=>null},
+  'next/headers': {cookies:async()=>({
+    get:()=>language?{value:language}:undefined,
+    getAll:()=>byCookie?[{name:'checkout-return-c0000000-0000-4000-8000-000000000001',value:persistedOrderId}]:[],
+  })},
   'next/link': {__esModule:true,default:()=>null},
  }).default;
- return {filters,render:()=>page({searchParams:Promise.resolve({cancelled:'1',order:'order',course:'course'})})};
+ return {filters,render:()=>page({searchParams:Promise.resolve(byCookie?{}:{cancelled:'1',order:persistedOrderId,course:'course'})})};
 }
 function jsxText(node){if(node==null||typeof node==='boolean')return '';if(typeof node==='string'||typeof node==='number')return String(node);if(Array.isArray(node))return node.map(jsxText).join(' ');return jsxText(node.props?.children);}
 for(const options of [{},{closed:true,owner:false},{closed:true,signedIn:false}])test(`Edited cancellation URL does not claim verified cancellation ${JSON.stringify(options)}`,async()=>{
  assert.ok(!jsxText(await checkoutResult(options).render()).includes('تم تأكيد الإلغاء'));
 });
 test('Confirmed cancellation is shown only after owner and closed-state lookup',async()=>{
- const {render,filters}=checkoutResult({closed:true});assert.ok(jsxText(await render()).includes('تم تأكيد الإلغاء'));assert.equal(filters.user_id,'student');assert.equal(filters.status,'failed');assert.equal(filters.payment_method,'paytabs');
+ const {render,filters}=checkoutResult({closed:true});assert.ok(jsxText(await render()).includes('تم تأكيد الإلغاء'));assert.equal(filters.user_id,'student');assert.equal(filters.id,persistedOrderId);
 });
 test('Checkout results honor the selected English locale and direction',async()=>{
  const verified=await checkoutResult({closed:true,language:'en'}).render();
@@ -171,15 +184,85 @@ test('Checkout results honor the selected English locale and direction',async()=
  assert.match(jsxText(unconfirmed),/Payment not confirmed/);
 });
 
+test('Checkout renders pending from the owner-scoped recovery cookie without querying PayTabs', async () => {
+  const { render, filters } = checkoutResult({ language: 'en', status: 'pending', byCookie: true });
+  assert.match(jsxText(await render()), /Payment is processing/);
+  assert.equal(filters.id, persistedOrderId);
+  assert.equal(filters.user_id, 'student');
+  assert.equal(filters.payment_method, 'paytabs');
+});
+
+function reversal({ type = 'Refund', status = 'A', parent, cartRows, rpcError } = {}) {
+  const calls = [];
+  const sale = { ...approved, tran_ref: 'SALE-1', tran_type: 'Sale' };
+  const event = { ...approved, tran_ref: 'REV-1', tran_type: type, cart_amount: '10.00',
+    payment_result: { response_status: status }, original_tran_ref: parent };
+  const { fulfillPaymentByTranRef } = load('lib/payments.ts', {
+    '@/lib/paytabs': {
+      queryTransaction: async ref => ref === 'SALE-1' ? sale : event,
+      queryTransactionsByCart: async id => {
+        assert.equal(id, cart);
+        return cartRows ? cartRows(sale, event) : [sale, event];
+      },
+    },
+    '@/lib/supabase/admin': { createAdminClient: () => ({
+      async rpc(name, args) { calls.push([name, args]); return { error: rpcError }; },
+      from(table) {
+        assert.equal(table, 'paytabs_fulfillment_reviews');
+        return { async upsert(row) { calls.push(['review', row]); return {}; } };
+      },
+    }) },
+  });
+  return { calls, process: (signed = true) => fulfillPaymentByTranRef('REV-1', null, null, signed) };
+}
+
+test('A verified refund without a parent reference uses the unique authorized sale on the cart', async () => {
+  const { calls, process } = reversal();
+  assert.equal((await process()).paid, false);
+  assert.equal(calls[0][0], 'record_verified_paytabs_reversal');
+  assert.equal(calls[0][1].p_original_ref, 'SALE-1');
+  assert.equal(calls[0][1].p_event_id, 'REV-1');
+  assert.equal(calls[0][1].p_amount, '10.00');
+  assert.equal(calls[0][1].p_currency, 'USD');
+});
+
+test('A queried chargeback with a verified original transaction reaches the reversal RPC', async () => {
+  const { calls, process } = reversal({ type: 'Chargeback', parent: 'SALE-1' });
+  await process();
+  assert.equal(calls[0][1].p_kind, 'dispute');
+});
+
+test('A return URL or non-approved refund never records a reversal', async () => {
+  const approvedRefund = reversal();
+  await approvedRefund.process(false);
+  assert.equal(approvedRefund.calls.length, 0);
+  const pendingRefund = reversal({ status: 'P' });
+  await pendingRefund.process();
+  assert.equal(pendingRefund.calls.length, 0);
+});
+
+test('An ambiguous approved cart is flagged for review without changing course access', async () => {
+  const { calls, process } = reversal({ cartRows: (sale, event) => [sale, { ...sale, tran_ref: 'EXTRA' }, event] });
+  await process();
+  assert.equal(calls[0][0], 'review');
+  assert.equal(calls[0][1].reason, 'PAYTABS_REVERSAL_ORIGINAL_AMBIGUOUS');
+});
+
+test('A signed webhook passes the reference to the provider-verified event path', async () => {
+  const { post, calls } = webhook();
+  assert.equal((await post({ tran_ref: 'REV-1', tran_type: 'refund', cart_amount: 3 })).status, 200);
+  assert.deepEqual(calls, [['REV-1', null, null, true]]);
+});
+
 test('Signed cancellation requires provider verification and returns the closed order identity',async()=>{
  const fields={tranRef:'C1',cartId:cart,respStatus:'C'};
  const canonical=new URLSearchParams(Object.entries(fields).sort(([a],[b])=>a.localeCompare(b))).toString();
  fields.signature=createHmac('sha256',env.PAYTABS_SERVER_KEY).update(canonical).digest('hex');
  let closed=0;const route=load('app/api/payments/return/route.ts',{'next/server':nextServer,'@/lib/paytabs-request-body':paymentBody,
- '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>({select(){return this;},eq(){return this;},async maybeSingle(){return {data:table==='orders'?{id:'order',course_id:'course'}:{id:cart,order_id:'order'}};}}),async rpc(){closed++;return {data:true};}})}
+ '@/lib/supabase/admin':{createAdminClient:()=>({from:table=>({select(){return this;},eq(){return this;},async maybeSingle(){return {data:table==='orders'?{id:persistedOrderId,course_id:'course'}:{id:cart,order_id:persistedOrderId}};}}),async rpc(){closed++;return {data:true};}})}
  },env,{fetch:async()=>({ok:true,json:async()=>[{tran_ref:'C1',cart_id:cart,payment_result:{response_status:'C'}}]})});
  const response=await route.POST(new Request('https://academy.example/api/payments/return',{method:'POST',headers:{'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(fields)}));
- assert.equal(closed,1);const location=new URL(response.headers.get('location'));assert.equal(location.searchParams.get('cancelled'),'1');assert.equal(location.searchParams.get('order'),'order');
+ assert.equal(closed,1);const location=new URL(response.headers.get('location'));assert.equal(location.searchParams.get('cancelled'),'1');assert.equal(location.searchParams.get('order'),persistedOrderId);
 });
 
 for(const method of ['paytabs','cliq'])test(`An existing manual CliQ order reopens its cancellable page when selecting ${method}`,async()=>{
@@ -187,6 +270,76 @@ for(const method of ['paytabs','cliq'])test(`An existing manual CliQ order reope
  const action=load('app/actions/orders.ts',{'@/lib/checkout-recovery-cookie':{},'@/lib/paytabs-reconciliation':{},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url);}},'next/cache':{revalidatePath(){}},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'student'}}})}})},'@/lib/supabase/admin':{createAdminClient:()=>admin},'@/lib/paytabs':{},'@/lib/free-enrollment':{calculateFinalPrice:p=>p}});
  await assert.rejects(action.createOrder('course',1,false,method),/REDIRECT:\/checkout\/success\?order=pending-cliq&method=cliq/);
 });
+
+// Run against disposable, migrated PostgREST with a seeded Auth student.
+// Set TEST_CHECKOUT_POSTGREST_URL, TEST_CHECKOUT_JWT_SECRET and TEST_CHECKOUT_STUDENT_ID.
+const checkoutPostgrest = process.env.TEST_CHECKOUT_POSTGREST_URL;
+test('Student SDK insert is denied while the checkout action creates a readable order', {
+  skip: !checkoutPostgrest && 'Requires a disposable PostgREST instance',
+}, async context => {
+  const endpoint = new URL(checkoutPostgrest);
+  assert.equal(endpoint.protocol, 'http:');
+  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname));
+  const secret = process.env.TEST_CHECKOUT_JWT_SECRET;
+  const studentId = process.env.TEST_CHECKOUT_STUDENT_ID;
+  assert.ok(secret && studentId, 'Set the disposable PostgREST signing secret and Auth student ID');
+
+  function client(role, sub) {
+    const token = jwt.sign({ role, sub, aal: 'aal1' }, secret, { expiresIn: '5m' });
+    return createClient(endpoint.origin, token, {
+      accessToken: async () => token,
+      global: { fetch(url, options) {
+        const request = new URL(url);
+        assert.equal(request.origin, endpoint.origin);
+        assert.ok(request.pathname.startsWith('/rest/v1/'));
+        request.pathname = request.pathname.replace('/rest/v1/', '/');
+        return fetch(request, options);
+      } },
+    });
+  }
+
+  const student = client('authenticated', studentId);
+  const admin = client('service_role', studentId);
+  const { data: course, error: createError } = await admin.from('courses').insert({
+    title: 'SDK checkout regression', course_type: 'group', is_published: true,
+    registration_open: true, is_free: false, price: 25,
+  }).select('id').single();
+  assert.equal(createError, null);
+  context.after(async () => {
+    const { error } = await admin.from('courses').delete().eq('id', course.id);
+    assert.equal(error, null);
+  });
+
+  const direct = await student.from('orders').insert({
+    user_id: studentId, course_id: course.id, amount: 25, currency: 'USD',
+    status: 'pending', subscription_months: 1, payment_method: 'cliq', source: 'manual',
+  });
+  assert.equal(direct.status, 403);
+  assert.equal(direct.error?.code, '42501');
+
+  const service = { createAdminClient: () => admin };
+  const { createOrder } = load('app/actions/orders.ts', {
+    '@/lib/checkout-recovery-cookie': {}, '@/lib/paytabs-reconciliation': {}, '@/lib/paytabs': {},
+    'next/cache': { revalidatePath() {} },
+    'next/navigation': { redirect(path) { throw Object.assign(new Error('redirect'), { path }); } },
+    '@/lib/supabase/server': { createClient: async () => ({
+      auth: { getUser: async () => ({ data: { user: { id: studentId } } }) },
+    }) },
+    '@/lib/supabase/admin': service,
+    '@/lib/free-enrollment': load('lib/free-enrollment.ts', { '@/lib/supabase/admin': service }),
+  });
+  let checkoutPath;
+  await assert.rejects(createOrder(course.id, 1, false, 'cliq'), error => {
+    checkoutPath = error.path;
+    return typeof checkoutPath === 'string';
+  });
+  const { data: order, error } = await student.from('orders')
+    .select('id, amount, currency, status, payment_method').eq('course_id', course.id).single();
+  assert.equal(error, null);
+  assert.deepEqual(order, { id: order.id, amount: 25, currency: 'USD', status: 'pending', payment_method: 'cliq' });
+  assert.equal(checkoutPath, `/checkout/success?order=${order.id}&method=cliq`);
+});
+
 test('CliQ cancellation uses the authenticated RPC and never a caller-supplied user ID',async()=>{
  let args;const action=load('app/actions/payment-proof.ts',{'@/lib/supabase/admin':{},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'student'}}})},rpc:async(name,input)=>{args={name,input};return {data:'course'};}})}});
  assert.equal((await action.cancelCliqPayment('order')).courseId,'course');assert.equal(args.name,'cancel_unsubmitted_cliq_order');assert.deepEqual(Object.keys(args.input),['p_order_id']);

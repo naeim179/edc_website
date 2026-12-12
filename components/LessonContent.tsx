@@ -45,7 +45,7 @@ type Props = {
     lesson_type: string | null;
     live_platform: string | null;
     live_schedule: string | null;
-    content_url: string | null;
+    canJoinLive: boolean;
   };
   enrollmentId: string | null;
   completed: boolean;
@@ -124,14 +124,13 @@ export default function LessonContent({
                   </p>
                 </div>
 
-                {lesson.content_url && (
-                  <Button
-                    href={lesson.content_url}
-                    className="mt-5"
-                  >
-                    {isArabic ? "دخول الجلسة" : "Join Session"}
-                    <ExternalLinkIcon width={16} height={16} />
-                  </Button>
+                {lesson.canJoinLive && (
+                  <form action={`/courses/${courseId}/lessons/${lesson.id}/join`} method="get">
+                    <Button type="submit" className="mt-5">
+                      {isArabic ? "دخول الجلسة" : "Join Session"}
+                      <ExternalLinkIcon width={16} height={16} />
+                    </Button>
+                  </form>
                 )}
               </div>
             ) : (

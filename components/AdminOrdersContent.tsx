@@ -79,9 +79,12 @@ export default function AdminOrdersContent({
     decision: "paid" | "failed";
   } | null>(null);
 
+  const [settlement, setSettlement] = useState({ receiverId: "", bankReference: "", amount: "", currency: "" });
+
   function reviewCliq(id: string, decision: "paid" | "failed") {
     if (busy) return;
     setFeedback("");
+    setSettlement({ receiverId: "", bankReference: "", amount: "", currency: "" });
     setReview({ id, decision });
   }
 
@@ -93,7 +96,18 @@ export default function AdminOrdersContent({
     setFeedback("");
 
     try {
-      await updateOrderStatus(id, decision);
+      const result = await updateOrderStatus(id, decision, decision === "paid" ? settlement : undefined);
+      if (!result.success && result.error) {
+        const messages = {
+          invalidSettlement: isArabic ? "تحقّق من معرّف المستلم والمرجع والمبلغ والعملة." : "Check the receiver ID, reference, amount and currency.",
+          receiverUnavailable: isArabic ? "معرّف حساب CliQ المستلم غير مضبوط." : "The CliQ receiver ID is not configured.",
+          amountMismatch: isArabic ? "مبلغ التحويل أو عملته لا يطابقان الطلب." : "The confirmed amount or currency does not match the order.",
+          referenceUsed: isArabic ? "مرجع التحويل مستخدم لطلب آخر." : "This bank reference is already used by another order.",
+          busy: isArabic ? "هناك عملية أخرى على الدورة. حاول مرة أخرى بعد قليل." : "The course is being updated. Try again shortly.",
+        };
+        setFeedback(messages[result.error]);
+        return;
+      }
       setReview(null);
       setFeedback(
         decision === "paid"
@@ -154,7 +168,26 @@ export default function AdminOrdersContent({
         tone={review?.decision === "paid" ? "warning" : "danger"}
         onCancel={() => { if (!busy) setReview(null); }}
         onConfirm={() => void confirmReview()}
-      >{feedback && <p role="alert">{feedback}</p>}</ConfirmDialog>
+      >
+        {review?.decision === "paid" && (
+          <fieldset disabled={Boolean(busy)} className="space-y-3">
+            {([
+              ["receiverId", isArabic ? "معرّف الحساب المستلم" : "Receiving account ID", "text", 128],
+              ["bankReference", isArabic ? "مرجع التحويل البنكي" : "Bank transfer reference", "text", 128],
+              ["amount", isArabic ? "المبلغ الذي وصل" : "Amount received", "decimal", 13],
+              ["currency", isArabic ? "رمز العملة" : "Currency code", "text", 3],
+            ] as const).map(([key, label, inputMode, maxLength]) => (
+              <label key={key} className="block text-sm font-semibold text-[var(--brand-text)]">
+                {label}
+                <input dir="ltr" inputMode={inputMode} required maxLength={maxLength}
+                  value={settlement[key]} onChange={event => setSettlement({ ...settlement, [key]: event.target.value })}
+                  className="mt-1 w-full rounded-lg border bg-[var(--brand-surface)] px-3 py-2 text-[var(--brand-text)]" />
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {feedback && <p role="alert" className="mt-3">{feedback}</p>}
+      </ConfirmDialog>
 
       <div className="bg-white rounded-2xl border p-6 text-right">
         <h1 className="text-2xl font-bold">

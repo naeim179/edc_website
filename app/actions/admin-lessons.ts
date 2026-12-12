@@ -1,5 +1,7 @@
 "use server";
 
+import { parseMeetingUrl } from "@/lib/meeting-url";
+
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { canManageCourse } from "@/lib/auth/can-manage-course";
@@ -53,11 +55,16 @@ export async function createLesson(
     );
   }
 
+  const meetingInput = lessonType === "live" ? String(formData.get("content_url") ?? "").trim() : "";
+  const meetingUrl = meetingInput ? parseMeetingUrl(meetingInput) : null;
+  if (meetingInput && !meetingUrl) {
+    throw new Error("أدخل رابط HTTPS صالحًا لاجتماع Zoom أو Google Meet أو Microsoft Teams.");
+  }
+
   const video =
     lessonType === "live"
       ? {
-          content_url:
-            String(formData.get("content_url") ?? "").trim() || null,
+          content_url: meetingUrl,
           video_provider: null,
           youtube_video_id: null,
           mux_asset_id: null,
@@ -191,11 +198,16 @@ export async function updateLesson(
   const lessonType =
     String(formData.get("lesson_type") ?? "recorded");
 
+  const meetingInput = lessonType === "live" ? String(formData.get("content_url") ?? "").trim() : "";
+  const meetingUrl = meetingInput ? parseMeetingUrl(meetingInput) : null;
+  if (meetingInput && !meetingUrl) {
+    throw new Error("أدخل رابط HTTPS صالحًا لاجتماع Zoom أو Google Meet أو Microsoft Teams.");
+  }
+
   const video =
     lessonType === "live"
       ? {
-          content_url:
-            String(formData.get("content_url") ?? "").trim() || null,
+          content_url: meetingUrl,
           video_provider: null,
           youtube_video_id: null,
           mux_asset_id: null,

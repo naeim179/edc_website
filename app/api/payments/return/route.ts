@@ -7,7 +7,7 @@ const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 function redirectToCheckout(
   tranRef?: string | null,
   cancelledCourse?: string | null,
-  cancelledOrder?: string | null
+  orderId?: string | null
 ) {
   const url = new URL(
     "/checkout/success",
@@ -17,10 +17,11 @@ function redirectToCheckout(
   if (cancelledCourse) {
     url.searchParams.set("cancelled", "1");
     url.searchParams.set("course", cancelledCourse);
-    if (cancelledOrder) url.searchParams.set("order", cancelledOrder);
   } else if (tranRef && tranRef.length <= 256) {
     url.searchParams.set("tranRef", tranRef);
   }
+
+  if (orderId && UUID.test(orderId)) url.searchParams.set("order", orderId);
 
   return NextResponse.redirect(url, 303);
 }
@@ -268,36 +269,38 @@ export async function POST(req: NextRequest) {
 
   const cartId = readField(fields, "cartId");
 
-  if (
-    readField(fields, "respStatus") === "C" &&
-    cartId &&
-    tranRef
-  ) {
-    try {
-      if (await validReturnSignature(fields)) {
-        const cancelledOrder =
-          await reconcileSignedCancellation(
-            cartId,
-            tranRef
-          );
+  const returnOrder = new URL(req.url).searchParams.get("order");
+  const knownOrder = returnOrder && UUID.test(returnOrder) ? returnOrder : null;
 
-        if (cancelledOrder) {
-          return redirectToCheckout(null, cancelledOrder.courseId, cancelledOrder.orderId);
+  if (cartId && UUID.test(cartId)) {
+    try {
+      if ((readField(fields, "respStatus") === "C" || !knownOrder) && await validReturnSignature(fields)) {
+        if (readField(fields, "respStatus") === "C" && tranRef) {
+          const cancelledOrder = await reconcileSignedCancellation(cartId, tranRef);
+          if (cancelledOrder) return redirectToCheckout(null, cancelledOrder.courseId, cancelledOrder.orderId);
+        }
+        if (!knownOrder) {
+          const { data: attempt } = await createAdminClient()
+            .from("paytabs_payment_attempts").select("order_id").eq("id", cartId).maybeSingle();
+          // Older hosted pages use the order UUID as cart_id. The page still
+          // verifies ownership and reads only the persisted order state.
+          return redirectToCheckout(tranRef, null, attempt?.order_id ?? cartId);
         }
       }
     } catch {
-      // Leave uncertain payments untouched.
-      // The five-minute Cron remains the fallback.
+      // The signed webhook and reconciler can settle uncertain payments.
     }
   }
 
-  return redirectToCheckout(tranRef);
+  return redirectToCheckout(tranRef, null, knownOrder);
 }
 
 // Unsigned GET parameters must never change payment state.
 export async function GET(req: NextRequest) {
   return redirectToCheckout(
     req.nextUrl.searchParams.get("tranRef") ??
-    req.nextUrl.searchParams.get("tran_ref")
+    req.nextUrl.searchParams.get("tran_ref"),
+    null,
+    req.nextUrl.searchParams.get("order"),
   );
 }

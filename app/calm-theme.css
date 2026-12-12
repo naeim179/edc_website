@@ -388,3 +388,7 @@ html[data-theme="dark"] .yw-shell :is(.text-blue-600,.text-blue-700,.text-blue-8
   .yw-information-content { margin-block: 28px; }
   .yw-site-footer-shell { padding-bottom: 100px; }
 }
+
+html[data-theme] body.yw-design-system :is(.yw-login-original, .yw-auth-page) input[aria-invalid="true"] {
+  border-color: #b91c1c !important;
+}

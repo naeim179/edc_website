@@ -53,6 +53,8 @@ export const en = {
   },
 
   auth: {
+    captchaRequired: "Complete the security check first.",
+    captchaUnavailable: "The security check could not load. Refresh the page and try again.",
     newPasswordMin: "New password must be at least 8 characters",
     identifier: "Username or email",
     identifierRequired: "Username or email is required",
@@ -742,6 +744,11 @@ export const en = {
   },
 
   checkoutResult: {
+    failedTitle: "Payment was unsuccessful",
+    failedDescription: "This order is marked unsuccessful. If you were charged, contact support before paying again.",
+    pendingTitle: "Payment is processing",
+    pendingDescription: "The result will appear here when payment is confirmed. You can refresh the status without paying again.",
+    refreshStatus: "Refresh payment status",
     cliqCancelledTitle: "CliQ payment request cancelled",
     cliqCancelledDescription: "You can go back and choose another payment method. If you already transferred money outside the platform, contact support about the transfer.",
     backToCheckout: "Back to checkout",

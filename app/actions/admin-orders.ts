@@ -1,6 +1,6 @@
 "use server";
 
-import { requirePermission, requireSuperAdmin } from "@/lib/auth/admin-access";
+import { requirePermission, requireVerifiedSuperAdmin } from "@/lib/auth/admin-access";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { ListFilters, OrdersPage } from "@/lib/list-pages";
@@ -23,16 +23,20 @@ export async function getAdminOrdersPage(filters: ListFilters) {
   return { ...result, items, canReview: Boolean(access?.isSuper) };
 }
 
+type CliqSettlement = { receiverId: string; bankReference: string; amount: string; currency: string };
+
+function normalizedTransferId(value: string) {
+  return value.trim().replace(/\s+/g, "").toUpperCase();
+}
+
 export async function updateOrderStatus(
   orderId: string,
   status:
     | "paid"
-    | "failed"
+    | "failed",
+  settlement?: CliqSettlement,
 ) {
-  await requirePermission(
-    "view_orders"
-  );
-  await requireSuperAdmin();
+  const reviewer = await requireVerifiedSuperAdmin();
 
   const admin =
     createAdminClient();
@@ -41,6 +45,21 @@ export async function updateOrderStatus(
     status ===
     "paid"
   ) {
+    if (!settlement || typeof settlement.receiverId !== "string" || typeof settlement.bankReference !== "string" ||
+      typeof settlement.amount !== "string" || typeof settlement.currency !== "string") {
+      return { success: false, error: "invalidSettlement" as const };
+    }
+    const receiver = normalizedTransferId(settlement.receiverId);
+    const reference = normalizedTransferId(settlement.bankReference);
+    const currency = settlement.currency.trim().toUpperCase();
+    const amount = settlement.amount.trim();
+    const configuredReceiver = normalizedTransferId(process.env.CLIQ_RECEIVER_ID || process.env.CLIQ_ALIAS || "");
+    if (!configuredReceiver) return { success: false, error: "receiverUnavailable" as const };
+    if (receiver !== configuredReceiver || receiver.length > 128 || !reference || reference.length > 128 ||
+      !/^\d{1,10}(?:\.\d{1,2})?$/.test(amount) || Number(amount) <= 0 || !/^[A-Z]{3}$/.test(currency)) {
+      return { success: false, error: "invalidSettlement" as const };
+    }
+
     const {
       data: order,
       error:
@@ -96,11 +115,21 @@ export async function updateOrderStatus(
       error:
         fulfillmentError,
     } =
-      await admin.rpc("fulfill_verified_cliq_order", { p_order_id: order.id })
+      await admin.rpc("fulfill_verified_cliq_order", {
+        p_order_id: order.id,
+        p_receiver_id: receiver,
+        p_bank_reference: reference,
+        p_amount: amount,
+        p_currency: currency,
+        p_reviewed_by: reviewer.userId,
+      });
 
     if (
       fulfillmentError
     ) {
+      if (fulfillmentError.code === "55P03") return { success: false, error: "busy" as const };
+      if (fulfillmentError.message === "CLIQ_SETTLEMENT_MISMATCH") return { success: false, error: "amountMismatch" as const };
+      if (fulfillmentError.message === "CLIQ_BANK_REFERENCE_ALREADY_USED") return { success: false, error: "referenceUsed" as const };
       throw new Error(
         fulfillmentError.message
       );

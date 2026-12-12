@@ -24,6 +24,7 @@ export async function getAdminAccess() {
     userId: user.id,
     isSuper: !!p.is_super_admin,
     permissions: (p.permissions ?? []) as string[],
+    mfaVerified: mfa === "ready",
   };
 }
 
@@ -32,6 +33,12 @@ export async function requireSuperAdmin() {
   if (!a) redirect("/");
   if (!a.isSuper) redirect("/admin");
   return a;
+}
+
+export async function requireVerifiedSuperAdmin() {
+  const access = await requireSuperAdmin();
+  if (!access.mfaVerified) redirect("/admin-security");
+  return access;
 }
 
 export async function requirePermission(permission: Permission) {
