@@ -42,7 +42,7 @@
     "supabase": "2.111.0",
     "tailwindcss": "4.3.3",
     "typescript": "5.9.3",
-    "vite": "8.3.6",
+    "vite": "8.3.8",
     "wrangler": "4.156.1"
   },
   "type": "module",
@@ -53,6 +53,8 @@
     },
     "cross-spawn": "7.1.1",
     "terser": "5.51.3",
-    "ws": "8.23.0"
+    "ws": "8.23.0",
+    "semver@6": "6.3.2",
+    "semver@7": "7.8.6"
   }
 }
