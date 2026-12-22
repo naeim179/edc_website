@@ -2,6 +2,8 @@ import {
   notFound,
 } from "next/navigation";
 
+import type { AssignmentQuiz } from "@/lib/assignment-quiz";
+import { createClient } from "@/lib/supabase/server";
 import AppShell from "@/components/AppShell";
 
 import TeacherAssignmentSubmissionList from "@/components/assignments/TeacherAssignmentSubmissionList";
@@ -231,7 +233,8 @@ export default async function TeacherAssignmentSubmissionsPage({
         id,
         course_id,
         title,
-        max_score
+        max_score,
+        is_multiple_choice
       `)
       .eq(
         "id",
@@ -423,6 +426,11 @@ export default async function TeacherAssignmentSubmissionsPage({
   }
 
 
+  const quiz = assignment.is_multiple_choice
+    ? await (await createClient()).rpc("read_assignment_quiz", { p_assignment_id: assignment.id })
+    : null;
+  if (quiz && (quiz.error || !quiz.data)) throw new Error("Unable to load quiz");
+
   const mapped =
     await Promise.all(
       submissions.map(
@@ -543,6 +551,7 @@ export default async function TeacherAssignmentSubmissionsPage({
 
             feedback:
               submission.feedback,
+            quizChoices: Array.isArray(content.quiz_choices) ? content.quiz_choices.map(Number) : [],
           };
         }
       )
@@ -551,6 +560,7 @@ export default async function TeacherAssignmentSubmissionsPage({
   return (
     <AppShell>
       <TeacherAssignmentSubmissionList
+        quiz={quiz?.data as AssignmentQuiz | undefined}
         assignment={{
           id:
             assignment.id,

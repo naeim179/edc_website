@@ -3,6 +3,8 @@ import {
   redirect,
 } from "next/navigation";
 
+import type { AssignmentQuiz } from "@/lib/assignment-quiz";
+import QuizSubmission from "@/components/assignments/QuizSubmission";
 import AppShell from "@/components/AppShell";
 
 import AssignmentSubmissionForm from "@/components/assignments/AssignmentSubmissionForm";
@@ -193,7 +195,7 @@ export default async function AssignmentPage({
   const { data: assignment, error: assignmentError } = await supabase
     .from("assignments")
     .select(`
-      id, course_id, title, instructions, due_at, max_score, allow_late, max_attempts,
+      id, course_id, title, instructions, due_at, max_score, allow_late, max_attempts, is_multiple_choice,
       course:courses(title)
     `)
     .eq("id", id)
@@ -222,6 +224,26 @@ export default async function AssignmentPage({
       submissionResult.data
         ?.content_json
     );
+
+  if (assignment.is_multiple_choice) {
+    const { data: quiz, error } = await supabase.rpc("read_assignment_quiz", { p_assignment_id: assignment.id });
+    if (error) throw new Error("Unable to load quiz");
+    if (!quiz) notFound();
+    const choices = Array.isArray(content.quiz_choices) ? content.quiz_choices.map(Number) : null;
+    return (
+      <AppShell>
+        <QuizSubmission
+          assignment={{
+            id: assignment.id, title: assignment.title, instructions: assignment.instructions,
+            maxScore: Number(assignment.max_score), dueAt: assignment.due_at,
+          }}
+          quiz={quiz as AssignmentQuiz}
+          submission={choices ? { choices, score: Number(submissionResult.data?.score) } : null}
+          closed={Boolean(quiz.closed)}
+        />
+      </AppShell>
+    );
+  }
 
   const files =
     storedFiles(

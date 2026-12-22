@@ -128,6 +128,7 @@ export default async function TeacherAssignmentsPage({searchParams}:{searchParam
           max_score,
           allow_late,
           max_attempts,
+          is_multiple_choice,
           is_published,
           created_at
         `)

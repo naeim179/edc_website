@@ -42,6 +42,7 @@ export default async function AdminAssignmentsPage() {
           max_score,
           allow_late,
           max_attempts,
+          is_multiple_choice,
           is_published,
           created_at
         `)

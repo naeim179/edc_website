@@ -327,3 +327,20 @@ export async function submitAssignment(assignmentId: string, rawContent: Submiss
   refresh(assignmentId);
   return { success: true, status: data.status as string, attemptNumber: Number(data.attempt_number) } as const;
 }
+
+export async function submitAssignmentQuiz(assignmentId: string, formData: FormData) {
+  const answers = formData.getAll("quiz_choice");
+  if (!answers.length || answers.length > 30 ||
+      answers.some((answer) => typeof answer !== "string" || !/^[0-3]$/.test(answer))) {
+    return "invalid";
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("submit_assignment_quiz", {
+    p_assignment_id: assignmentId,
+    p_choices: answers.map(Number),
+  });
+  if (error) return "unavailable";
+  if (data === "submitted" || data === "already_submitted") refresh(assignmentId);
+  return data as "submitted" | "already_submitted" | "invalid" | "closed" | "unavailable";
+}
