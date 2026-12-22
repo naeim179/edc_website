@@ -1,5 +1,6 @@
 "use client";
 
+import type { AssignmentQuiz } from "@/lib/assignment-quiz";
 import Link from "next/link";
 
 import {
@@ -26,6 +27,7 @@ type AudioItem =
 
 type Submission = {
   id: string;
+  quizChoices?: number[];
   studentName: string;
   status: string;
   attemptNumber: number;
@@ -48,6 +50,7 @@ type Submission = {
 export default function TeacherAssignmentSubmissionList({
   assignment,
   submissions,
+  quiz,
 }: {
   assignment: {
     id: string;
@@ -58,6 +61,7 @@ export default function TeacherAssignmentSubmissionList({
 
   submissions:
     Submission[];
+  quiz?: AssignmentQuiz;
 }) {
   const {
     language,
@@ -124,7 +128,21 @@ export default function TeacherAssignmentSubmissionList({
           {submissions.map(
             (
               submission
-            ) => (
+            ) => quiz ? (
+              <article key={submission.id} className="space-y-3 rounded-xl border border-[var(--brand-border)] p-4">
+                <h2 className="font-bold">{submission.studentName} · {submission.score} / {assignment.maxScore}</h2>
+                <p>{language === "ar" ? "تصحيح تلقائي" : "Automatically graded"}</p>
+                <ol className="list-inside list-decimal space-y-2">
+                  {quiz.questions.map((question, index) => (
+                    <li key={index}>
+                      {question.prompt}
+                      <p>{language === "ar" ? "إجابة الطالب" : "Student answer"} · {question.options[submission.quizChoices?.[index] ?? -1] ?? "—"}</p>
+                      <p>{language === "ar" ? "الإجابة الصحيحة" : "Correct answer"} · {question.options[question.correct ?? -1] ?? "—"}</p>
+                    </li>
+                  ))}
+                </ol>
+              </article>
+            ) : (
               <AssignmentSubmissionReviewCard
                 key={
                   submission.id

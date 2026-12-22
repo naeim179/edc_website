@@ -113,6 +113,25 @@ function refreshAssignments() {
 }
 
 
+function readQuizQuestions(data: FormData) {
+  const questions = data.getAll("quiz_prompt");
+  const options = data.getAll("quiz_option");
+  const answers = data.getAll("quiz_correct");
+  if (!questions.length || questions.length > 30 || options.length !== questions.length * 4 ||
+      answers.length !== questions.length) throw new Error("QUIZ_INVALID_QUESTIONS");
+
+  return questions.map((question, index) => {
+    const prompt = String(question).trim();
+    const choices = options.slice(index * 4, index * 4 + 4).map((option) => String(option).trim());
+    const answer = String(answers[index]);
+    if (!prompt || prompt.length > 1000 || !/^[0-3]$/.test(answer) ||
+        choices.some((choice) => !choice || choice.length > 400) || new Set(choices).size !== 4) {
+      throw new Error("QUIZ_INVALID_QUESTIONS");
+    }
+    return { prompt, options: choices, correct: Number(answer) };
+  });
+}
+
 export async function createAssignment(
   formData: FormData
 ) {
@@ -232,6 +251,28 @@ export async function createAssignment(
 
   const db =
     createAdminClient();
+
+  if (formData.get("assignment_type") === "quiz") {
+    const reveal = formData.get("quiz_reveal");
+    if (reveal !== "after_submit" && reveal !== "after_close") throw new Error("QUIZ_INVALID_QUESTIONS");
+    if (reveal === "after_close" && (!dueAt || Date.parse(dueAt) <= Date.now())) {
+      throw new Error("QUIZ_DEADLINE_REQUIRED");
+    }
+    const { error } = await db.rpc("create_multiple_choice_assignment", {
+      p_course_id: courseId,
+      p_teacher_id: user.id,
+      p_target_student_id: String(formData.get("target_student_id") ?? "").trim() || null,
+      p_title: title,
+      p_instructions: instructions,
+      p_due_at: dueAt,
+      p_max_score: maxScore,
+      p_reveal_mode: reveal,
+      p_questions: readQuizQuestions(formData),
+    });
+    if (error) throw new Error(error.message);
+    refreshAssignments();
+    return { success: true };
+  }
 
   const {
     error,

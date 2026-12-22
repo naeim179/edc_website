@@ -25,6 +25,8 @@ import {
 } from "@/lib/format-assignment-date";
 
 
+import QuizAuthorFields from "@/components/assignments/QuizAuthorFields";
+
 type Course = {
   id: string;
   title: string;
@@ -43,6 +45,7 @@ type Assignment = {
   max_score: number;
   allow_late: boolean;
   max_attempts: number;
+  is_multiple_choice?: boolean;
   is_published: boolean;
   created_at: string;
 };
@@ -73,6 +76,8 @@ export default function AssignmentsManager({
   const copy =
     t.assignments;
 
+  const [isQuiz, setIsQuiz] = useState(false);
+  const [revealAfterClose, setRevealAfterClose] = useState(false);
   const [selectedCourse,setSelectedCourse] = useState(initialCourseId??"");
   const chosenCourse=courses.find(c=>c.id===selectedCourse);
 
@@ -145,16 +150,21 @@ export default function AssignmentsManager({
           );
 
           formRef.current?.reset();
+          setIsQuiz(false);
+          setRevealAfterClose(false);
 
           setSuccess(
             copy.created
           );
 
           router.refresh();
-        } catch {
-          setError(
-            copy.createError
-          );
+        } catch (failure) {
+          const code = failure instanceof Error ? failure.message : "";
+          setError(code.includes("QUIZ_DEADLINE_REQUIRED")
+            ? (isArabic ? "اختَر موعد إغلاق مستقبلي لإظهار الحل بعد الإغلاق." : "Choose a future deadline to reveal answers after closing.")
+            : code.includes("QUIZ_INVALID_QUESTIONS")
+              ? (isArabic ? "تحقّق من أن لكل سؤال أربعة خيارات مختلفة وإجابة صحيحة." : "Give each question four distinct options and one correct answer.")
+              : copy.createError);
         }
       }
     );
@@ -346,6 +356,20 @@ export default function AssignmentsManager({
             </label>
 
 
+            <label className="block space-y-2 font-bold">
+              {isArabic ? "نوع الواجب" : "Assignment type"}
+              <select name="assignment_type" value={isQuiz ? "quiz" : "standard"}
+                onChange={(event) => {
+                  setIsQuiz(event.target.value === "quiz");
+                  setRevealAfterClose(false);
+                }}
+                className="w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-2">
+                <option value="standard">{isArabic ? "واجب عادي" : "Standard assignment"}</option>
+                <option value="quiz">{isArabic ? "اختيار من متعدد" : "Multiple choice"}</option>
+              </select>
+            </label>
+            {isQuiz && <QuizAuthorFields isArabic={isArabic} onRevealChange={setRevealAfterClose} />}
+
             <div className="grid gap-4 md:grid-cols-3">
               <label>
                 <span className="mb-2 block text-sm font-bold text-[#24332E]">
@@ -355,6 +379,7 @@ export default function AssignmentsManager({
                 <input
                   type="datetime-local"
                   name="due_local"
+                  required={isQuiz && revealAfterClose}
                   className="w-full rounded-2xl border border-[#DCE5E0] bg-[#FCFDFC] px-4 py-3.5 text-[#24332E] outline-none"
                 />
               </label>
@@ -377,7 +402,7 @@ export default function AssignmentsManager({
               </label>
 
 
-              <label>
+              {!isQuiz && <label>
                 <span className="mb-2 block text-sm font-bold text-[#24332E]">
                   {copy.attempts}
                 </span>
@@ -403,11 +428,11 @@ export default function AssignmentsManager({
                     {copy.unlimited}
                   </option>
                 </select>
-              </label>
+              </label>}
             </div>
 
 
-            <label className="flex items-center gap-3 rounded-2xl border border-[#E1E8E4] bg-[#FAFCFB] p-4">
+            {!isQuiz && <label className="flex items-center gap-3 rounded-2xl border border-[#E1E8E4] bg-[#FAFCFB] p-4">
               <input
                 type="checkbox"
                 name="allow_late"
@@ -424,7 +449,7 @@ export default function AssignmentsManager({
                   {copy.allowLateHint}
                 </span>
               </span>
-            </label>
+            </label>}
 
 
             {error && (
@@ -510,6 +535,11 @@ export default function AssignmentsManager({
                       </p>
 
                       <div className="mt-3 flex flex-wrap gap-2 text-xs">
+                        {assignment.is_multiple_choice && (
+                          <span className="rounded-full border border-[var(--brand-border)] px-3 py-1 font-bold">
+                            {isArabic ? "اختيار من متعدد" : "Multiple choice"}
+                          </span>
+                        )}
                         <span className="rounded-full bg-blue-50 px-3 py-1 font-bold text-blue-700">
                           {
                             assignment.max_score

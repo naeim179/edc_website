@@ -126,4 +126,63 @@ begin
 end;
 $$;
 
+-- Multiple-choice grading shares the existing enrollment and submission rules.
+reset role;
+insert into public.assignments(id,course_id,title,due_at,is_multiple_choice,allow_late,max_attempts)
+values
+ ('a5300000-0000-4000-8000-000000000004','a5200000-0000-4000-8000-000000000002','Immediate answers',null,true,false,1),
+ ('a5300000-0000-4000-8000-000000000005','a5200000-0000-4000-8000-000000000002','Delayed answers',now()+interval '1 day',true,false,1);
+insert into private.assignment_quizzes
+select id, case when due_at is null then 'after_submit' else 'after_close' end,
+  '[{"prompt":"First","options":["A","B","C","D"],"correct":1},{"prompt":"Second","options":["A","B","C","D"],"correct":2}]'::jsonb
+from public.assignments where is_multiple_choice;
+
+set local role authenticated;
+set local request.jwt.claim.sub = 'a5100000-0000-4000-8000-000000000001';
+do $$
+declare
+  immediate constant uuid := 'a5300000-0000-4000-8000-000000000004';
+  delayed constant uuid := 'a5300000-0000-4000-8000-000000000005';
+begin
+  if public.read_assignment_quiz(immediate)->'questions'->0 ? 'correct' then raise exception 'Unsubmitted answer leaked'; end if;
+  if public.submit_assignment_quiz(immediate, array[1]) <> 'invalid' then raise exception 'Incomplete quiz accepted'; end if;
+  if public.submit_assignment_quiz(immediate, array[1,0]) <> 'submitted' then raise exception 'Quiz not submitted'; end if;
+  if (select score from public.assignment_submissions where assignment_id=immediate) is distinct from 50::numeric then
+    raise exception 'Quiz score incorrect';
+  end if;
+  if public.submit_assignment_quiz(immediate, array[1,2]) <> 'already_submitted' then raise exception 'Second quiz attempt accepted'; end if;
+  if public.read_assignment_quiz(immediate)->'questions'->0->>'correct' is distinct from '1' then
+    raise exception 'Immediate answers not revealed';
+  end if;
+  if public.submit_assignment_quiz(delayed, array[1,2]) <> 'submitted' then raise exception 'Delayed quiz not submitted'; end if;
+  if public.read_assignment_quiz(delayed)->'questions'->0 ? 'correct' then raise exception 'Delayed answer leaked'; end if;
+  begin
+    perform questions from private.assignment_quizzes;
+    raise exception 'Student read private answer key';
+  exception when insufficient_privilege then null;
+  end;
+end;
+$$;
+
+reset role;
+update public.assignments set due_at=now()-interval '1 second'
+where id='a5300000-0000-4000-8000-000000000005';
+
+set local role authenticated;
+do $$
+begin
+  if public.read_assignment_quiz('a5300000-0000-4000-8000-000000000005')->'questions'->0->>'correct' is distinct from '1' then
+    raise exception 'Delayed answers not revealed at close';
+  end if;
+end;
+$$;
+set local request.jwt.claim.sub = 'a5100000-0000-4000-8000-000000000002';
+do $$
+declare quiz constant uuid := 'a5300000-0000-4000-8000-000000000005';
+begin
+  if public.read_assignment_quiz(quiz) is not null then raise exception 'Unenrolled student read quiz'; end if;
+  if public.submit_assignment_quiz(quiz,array[1,2]) <> 'unavailable' then raise exception 'Unenrolled student submitted quiz'; end if;
+end;
+$$;
+
 rollback;
