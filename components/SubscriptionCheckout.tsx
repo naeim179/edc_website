@@ -23,6 +23,7 @@ type BookingSlot = {
 
 type Props = {
   paymentMode?: string;
+  paypalSandboxCents?: number | null;
   initialPaymentMethod?: "paytabs" | "cliq";
   courseId: string;
   title: string;
@@ -158,6 +159,7 @@ export default function SubscriptionCheckout({
   courseType,
   isRenewal,
   paymentMode,
+  paypalSandboxCents,
   initialPaymentMethod,
   groupDayOfWeek,
   groupStartTime,
@@ -842,6 +844,18 @@ export default function SubscriptionCheckout({
                 )}
               </div>
             )}
+
+          {paypalSandboxCents && !isFreeCoupon && totalUsd > 0 ? (
+            <Link href={`/checkout/${courseId}/paypal-sandbox`}
+              className="mt-4 block rounded-2xl border border-[var(--brand-border)] p-4 text-start">
+              <span className="block font-bold">PayPal Sandbox</span>
+              <span className="mt-1 block text-sm text-[var(--brand-text-muted)]">
+                {isArabic
+                  ? `${(paypalSandboxCents / 100).toFixed(2)} USD شهريًا · اشتراك تجريبي`
+                  : `${(paypalSandboxCents / 100).toFixed(2)} USD/month · Test subscription`}
+              </span>
+            </Link>
+          ) : null}
 
           {paymentMethod === "paytabs" && (
           <label className="mt-6 flex cursor-pointer items-start justify-between gap-4 rounded-2xl bg-[#F7F3EC] p-4">

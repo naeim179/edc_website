@@ -27,6 +27,8 @@ export default async function EditCoursePage({
       price,
       currency,
       payment_mode,
+      paypal_sandbox_plan_id,
+      paypal_sandbox_price_cents,
       is_free,
       is_published,
       course_type,

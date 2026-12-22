@@ -405,6 +405,15 @@ async function createCourse(
       "is_free"
     ) === "on";
 
+  const sandboxEnabled = !isFree && formData.get("paypal_sandbox_enabled") === "on";
+  const paypalPlanId = sandboxEnabled ? String(formData.get("paypal_sandbox_plan_id") ?? "").trim() : null;
+  const paypalPrice = sandboxEnabled ? String(formData.get("paypal_sandbox_price") ?? "").trim() : "";
+  const paypalPriceCents = sandboxEnabled ? Math.round(Number(paypalPrice) * 100) : null;
+  if (sandboxEnabled && (
+    !paypalPlanId || !/^P-[A-Z0-9]{1,64}$/.test(paypalPlanId) ||
+    !/^\d{1,5}(?:\.\d{1,2})?$/.test(paypalPrice) || !paypalPriceCents
+  )) throw new CourseValidationError("paypalSandbox");
+
   const paymentMode = formData.get("payment_mode") ?? "both";
   if (paymentMode !== "both" && paymentMode !== "paytabs" &&
       (paymentMode !== "cliq" || courseType === "private")) {
@@ -494,6 +503,8 @@ async function createCourse(
       delivery_type:
         deliveryType,
       payment_mode: paymentMode,
+      paypal_sandbox_plan_id: paypalPlanId,
+      paypal_sandbox_price_cents: paypalPriceCents,
       price:
         coursePrice,
       currency:
@@ -679,6 +690,15 @@ async function updateCourse(
       "is_free"
     ) === "on";
 
+  const sandboxEnabled = !isFree && formData.get("paypal_sandbox_enabled") === "on";
+  const paypalPlanId = sandboxEnabled ? String(formData.get("paypal_sandbox_plan_id") ?? "").trim() : null;
+  const paypalPrice = sandboxEnabled ? String(formData.get("paypal_sandbox_price") ?? "").trim() : "";
+  const paypalPriceCents = sandboxEnabled ? Math.round(Number(paypalPrice) * 100) : null;
+  if (sandboxEnabled && (
+    !paypalPlanId || !/^P-[A-Z0-9]{1,64}$/.test(paypalPlanId) ||
+    !/^\d{1,5}(?:\.\d{1,2})?$/.test(paypalPrice) || !paypalPriceCents
+  )) throw new CourseValidationError("paypalSandbox");
+
   const paymentMode = formData.get("payment_mode") ?? "both";
   if (paymentMode !== "both" && paymentMode !== "paytabs" &&
       (paymentMode !== "cliq" || courseType === "private")) {
@@ -766,6 +786,8 @@ async function updateCourse(
       delivery_type:
         deliveryType,
       payment_mode: paymentMode,
+      paypal_sandbox_plan_id: paypalPlanId,
+      paypal_sandbox_price_cents: paypalPriceCents,
       price:
         coursePrice,
       currency:
