@@ -85,6 +85,18 @@ begin
  if not close_expired_unpaid_paytabs_order(oid,aid) then raise exception 'Expired unpaid checkout not closed'; end if;
  if close_expired_unpaid_paytabs_order(oid,aid) then raise exception 'Repeated expiry closure succeeded'; end if;
  if (select status from orders where id=oid)<>'failed' then raise exception 'Expired status incorrect'; end if;
+ -- A local error can fail the order before its provider attempt is reconciled.
+ insert into orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,created_at)
+ values(student,course,25,'USD','pending',1,'paytabs','manual',now()-interval '30 minutes') returning id into oid;
+ aid := begin_paytabs_checkout_attempt(oid,student,25,'USD',1,null,null,false);
+ update paytabs_payment_attempts set created_at=now()-interval '30 minutes', status='uncertain' where id=aid;
+ update orders set status='failed' where id=oid;
+ if close_expired_unpaid_paytabs_order(oid,null) then raise exception 'Failed order closed without attempt'; end if;
+ if not close_expired_unpaid_paytabs_order(oid,aid) then raise exception 'Verified unpaid failed attempt was left unresolved'; end if;
+ if (select status from paytabs_payment_attempts where id=aid) <> 'closed_cancelled'
+   or (select paytabs_closed_cancelled_at from orders where id=oid) is null then
+   raise exception 'Failed attempt closure did not preserve the late-approval guard';
+ end if;
  -- CliQ approvals are idempotent and cannot approve a failed order.
  insert into orders(user_id,course_id,amount,currency,status,subscription_months,payment_method,source,payment_proof)
  values(student,course,25,'USD','pending',1,'cliq','manual',student||'/proof.png') returning id into oid;
