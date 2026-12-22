@@ -3,7 +3,7 @@ import { requireVerifiedSuperAdmin } from "@/lib/auth/admin-access";
 
 const api = "https://api-m.sandbox.paypal.com";
 const planId = "P-98M404179U728992RNMVK7KY";
-const courseId = "f2be059a-2e9c-44eb-b1d4-08ed19fe1f87";
+const courseId = "dd2ee319-d31e-49cd-bba8-4b4affb68847";
 const testPath = "/admin/courses/paypal-sandbox";
 
 function credentialsConfigured() {
@@ -89,7 +89,7 @@ export default async function PayPalSandboxPage({ searchParams }: {
 
   return (
     <main className="mx-auto max-w-2xl space-y-4 px-6 py-10">
-      <h1 className="text-2xl font-bold">PayPal Sandbox · qudurat</h1>
+      <h1 className="text-2xl font-bold">PayPal Sandbox · cys</h1>
       <p>5 USD per month. This test uses Sandbox accounts and does not change course access.</p>
       {status && <p role="status">{status}</p>}
       {configured ? (
