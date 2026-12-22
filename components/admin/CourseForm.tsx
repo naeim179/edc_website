@@ -14,6 +14,7 @@ type Course = {
   category: string | null;
   image_url?: string | null;
   price?: number | null;
+  payment_mode?: string;
   currency?: string | null;
   is_free?: boolean;
   is_published: boolean;
@@ -52,6 +53,7 @@ export default function CourseForm({
     course?.is_free ?? false
   );
 
+  const [paymentMode, setPaymentMode] = useState(course?.payment_mode ?? "both");
   const [courseType, setCourseType] = useState<"group" | "private">(
     course?.course_type === "private" ? "private" : "group"
   );
@@ -327,6 +329,25 @@ export default function CourseForm({
                 className="w-full rounded-xl border px-4 py-3"
               />
             </div>
+
+            <label className="block font-bold text-[var(--brand-text)]">
+              {language === "ar" ? "طرق الدفع" : "Payment methods"}
+              <select
+                name="payment_mode"
+                className="mt-2 w-full rounded-xl border px-4 py-3"
+                value={courseType === "private" && paymentMode === "cliq" ? "both" : paymentMode}
+                onChange={(event) => setPaymentMode(event.target.value)}
+              >
+                <option value="both">PayTabs + CliQ</option>
+                <option value="paytabs">PayTabs</option>
+                {courseType !== "private" && <option value="cliq">CliQ</option>}
+              </select>
+              {courseType === "private" && (
+                <span className="mt-2 block text-sm font-normal">
+                  {language === "ar" ? "CliQ متاح للتجديد فقط في الدورات الخاصة." : "CliQ is available only for renewals of private courses."}
+                </span>
+              )}
+            </label>
 
             <div className="border-t pt-5 space-y-4">
               <h3 className="font-bold">

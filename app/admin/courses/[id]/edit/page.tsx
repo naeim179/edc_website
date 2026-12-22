@@ -26,6 +26,7 @@ export default async function EditCoursePage({
       category,
       price,
       currency,
+      payment_mode,
       is_free,
       is_published,
       course_type,

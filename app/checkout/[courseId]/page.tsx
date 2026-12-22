@@ -57,6 +57,7 @@ export default async function CheckoutPage({
       discount_value,
       course_type,
       registration_open,
+      payment_mode,
       max_students,
       group_day_of_week,
       group_start_time,
@@ -274,6 +275,7 @@ export default async function CheckoutPage({
   return (
     <AppShell>
       <SubscriptionCheckout
+        paymentMode={course.payment_mode}
         initialPaymentMethod={query.method === "cliq" ? "cliq" : query.method === "paytabs" ? "paytabs" : undefined}
         courseId={
           course.id
