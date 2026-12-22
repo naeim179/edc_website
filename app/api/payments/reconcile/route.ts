@@ -45,9 +45,29 @@ export async function GET(request: NextRequest) {
     .order("created_at", { ascending: true })
     .limit(BATCH_SIZE);
 
-  if (error) {
+  // Local checkout errors can leave a failed order with an unresolved
+  // provider attempt. Give these a separate quota so neither queue starves.
+  const { data: failedOrders, error: failedError } = await admin
+    .from("orders")
+    .select("id,created_at,paytabs_payment_attempts!inner(id)")
+    .eq("status", "failed")
+    .eq("payment_method", "paytabs")
+    .eq("source", "manual")
+    .is("fulfilled_at", null)
+    .is("paytabs_tran_ref", null)
+    .is("paytabs_closed_cancelled_at", null)
+    .is("paytabs_payment_attempts.tran_ref", null)
+    .in("paytabs_payment_attempts.status", ["created", "initiated", "uncertain"])
+    .lt("created_at", cutoff)
+    .order("paytabs_last_reconciled_at", { ascending: true, nullsFirst: true })
+    .order("created_at", { ascending: true })
+    .limit(5);
+
+  if (error || failedError) {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
+
+  const queue = [...(failedOrders ?? []), ...(orders ?? [])] as OrderRow[];
 
   const counts = { closed: 0, expired: 0, paid: 0, skipped: 0 };
   const state: RunState = {
@@ -56,7 +76,7 @@ export async function GET(request: NextRequest) {
   };
   let errors = 0;
 
-  for (const order of (orders ?? []) as OrderRow[]) {
+  for (const order of queue) {
     try {
       counts[await reconcileOrder(admin, config, order, state)]++;
     } catch {
@@ -69,7 +89,7 @@ export async function GET(request: NextRequest) {
 
   return NextResponse.json({
     ok: true,
-    scanned: (orders ?? []).length,
+    scanned: queue.length,
     closed: counts.closed,
     expired: counts.expired,
     paid: counts.paid,
