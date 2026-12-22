@@ -675,6 +675,7 @@ export const en = {
       privateSchedule: "Add at least one private slot before publishing with registration open.",
       courseType: "Choose a course type.",
       title: "Enter a course name.",
+      paypalSandbox: "Enter the PayPal Sandbox plan ID and monthly USD price.",
       paymentMode: "Choose an available payment method for this course.",
       deliveryType: "Choose a content type.",
       price: "Enter a valid price.",

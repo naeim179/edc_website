@@ -1,69 +1,17 @@
 import { redirect } from "next/navigation";
 import { requireVerifiedSuperAdmin } from "@/lib/auth/admin-access";
 
-const api = "https://api-m.sandbox.paypal.com";
+import { createSandboxApproval, getSandboxAccessToken, paypalSandboxConfigured, readOwnedSandboxSubscription } from "@/lib/paypal-sandbox";
+
 const planId = "P-98M404179U728992RNMVK7KY";
 const courseId = "dd2ee319-d31e-49cd-bba8-4b4affb68847";
 const testPath = "/admin/courses/paypal-sandbox";
 
-function credentialsConfigured() {
-  return Boolean(process.env.PAYPAL_SANDBOX_CLIENT_ID && process.env.PAYPAL_SANDBOX_CLIENT_SECRET);
-}
-
-async function getToken() {
-  if (!credentialsConfigured()) throw new Error("PayPal Sandbox credentials are missing.");
-  const credentials = Buffer.from(
-    `${process.env.PAYPAL_SANDBOX_CLIENT_ID}:${process.env.PAYPAL_SANDBOX_CLIENT_SECRET}`
-  ).toString("base64");
-  const response = await fetch(`${api}/v1/oauth2/token`, {
-    method: "POST",
-    headers: { Authorization: `Basic ${credentials}` },
-    body: new URLSearchParams({ grant_type: "client_credentials" }),
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("PayPal Sandbox authentication failed.");
-  return (await response.json()).access_token as string;
-}
-
-async function paypalRequest(token: string, path: string, body?: object) {
-  const response = await fetch(`${api}${path}`, {
-    method: body ? "POST" : "GET",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store",
-  });
-  if (!response.ok) throw new Error("PayPal Sandbox could not complete the request.");
-  return response.json();
-}
-
 async function startTest() {
   "use server";
   const admin = await requireVerifiedSuperAdmin();
-  const token = await getToken();
-  const plan = await paypalRequest(token, `/v1/billing/plans/${planId}`);
-  const [cycle] = plan.billing_cycles ?? [];
-  if (
-    plan.status !== "ACTIVE" || plan.billing_cycles?.length !== 1 ||
-    cycle?.tenure_type !== "REGULAR" || cycle.total_cycles !== 0 ||
-    cycle.frequency?.interval_unit !== "MONTH" || cycle.frequency?.interval_count !== 1 ||
-    cycle.pricing_scheme?.fixed_price?.currency_code !== "USD" ||
-    Number(cycle.pricing_scheme?.fixed_price?.value) !== 5 ||
-    Number(plan.payment_preferences?.setup_fee?.value ?? 0) !== 0 ||
-    Number(plan.taxes?.percentage ?? 0) !== 0
-  ) throw new Error("The Sandbox plan must bill exactly 5 USD per month without setup fees or tax.");
-
-  const site = new URL(process.env.SITE_URL ?? "https://educational-platform.naeemmohmd8.workers.dev");
-  const callback = new URL(testPath, site).href;
-  const subscription = await paypalRequest(token, "/v1/billing/subscriptions", {
-    plan_id: planId,
-    custom_id: `${courseId}:${admin.userId}`,
-    application_context: { return_url: callback, cancel_url: callback, user_action: "SUBSCRIBE_NOW" },
-  });
-  const approval = subscription.links?.find((link: { rel: string }) => link.rel === "approve")?.href;
-  if (typeof approval !== "string" || new URL(approval).origin !== "https://www.sandbox.paypal.com") {
-    throw new Error("PayPal Sandbox did not return an approval link.");
-  }
-  redirect(approval);
+  const site = process.env.SITE_URL ?? "https://educational-platform.naeemmohmd8.workers.dev";
+  redirect(await createSandboxApproval(planId, 500, `${courseId}:${admin.userId}`, new URL(testPath, site)));
 }
 
 export default async function PayPalSandboxPage({ searchParams }: {
@@ -71,12 +19,12 @@ export default async function PayPalSandboxPage({ searchParams }: {
 }) {
   const admin = await requireVerifiedSuperAdmin();
   const { subscription_id: id } = await searchParams;
-  const configured = credentialsConfigured();
+  const configured = paypalSandboxConfigured();
   let status: string | undefined;
   if (configured && typeof id === "string" && /^I-[A-Z0-9]+$/.test(id)) {
     try {
-      const subscription = await paypalRequest(await getToken(), `/v1/billing/subscriptions/${id}`);
-      if (subscription.plan_id === planId && subscription.custom_id === `${courseId}:${admin.userId}`) {
+      const subscription = await readOwnedSandboxSubscription(await getSandboxAccessToken(), id, planId, `${courseId}:${admin.userId}`);
+      if (subscription) {
         const payment = subscription.billing_info?.last_payment?.amount;
         status = subscription.status === "ACTIVE" && payment?.currency_code === "USD" && Number(payment?.value) === 5
           ? "Verified active subscription and a 5 USD Sandbox payment."

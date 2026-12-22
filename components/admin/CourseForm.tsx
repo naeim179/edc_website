@@ -15,6 +15,8 @@ type Course = {
   image_url?: string | null;
   price?: number | null;
   payment_mode?: string;
+  paypal_sandbox_plan_id?: string | null;
+  paypal_sandbox_price_cents?: number | null;
   currency?: string | null;
   is_free?: boolean;
   is_published: boolean;
@@ -53,6 +55,7 @@ export default function CourseForm({
     course?.is_free ?? false
   );
 
+  const [paypalSandbox, setPaypalSandbox] = useState(Boolean(course?.paypal_sandbox_plan_id));
   const [paymentMode, setPaymentMode] = useState(course?.payment_mode ?? "both");
   const [courseType, setCourseType] = useState<"group" | "private">(
     course?.course_type === "private" ? "private" : "group"
@@ -348,6 +351,30 @@ export default function CourseForm({
                 </span>
               )}
             </label>
+
+            <fieldset className="space-y-3 rounded-xl border p-4">
+              <legend className="px-1 font-bold">PayPal Sandbox</legend>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" name="paypal_sandbox_enabled" checked={paypalSandbox}
+                  onChange={(event) => setPaypalSandbox(event.target.checked)} />
+                {language === "ar" ? "إظهار PayPal التجريبي في صفحة الدفع" : "Show PayPal Sandbox at checkout"}
+              </label>
+              {paypalSandbox && (
+                <>
+                  <label className="block">
+                    {language === "ar" ? "معرّف خطة Sandbox" : "Sandbox plan ID"}
+                    <input name="paypal_sandbox_plan_id" required defaultValue={course?.paypal_sandbox_plan_id ?? ""}
+                      placeholder="P-…" className="mt-1 w-full rounded-xl border px-4 py-3" />
+                  </label>
+                  <label className="block">
+                    {language === "ar" ? "السعر الشهري للتجربة (USD)" : "Sandbox monthly price (USD)"}
+                    <input type="number" name="paypal_sandbox_price" min="0.01" max="99999.99" step="0.01" required
+                      defaultValue={course?.paypal_sandbox_price_cents ? course.paypal_sandbox_price_cents / 100 : ""}
+                      className="mt-1 w-full rounded-xl border px-4 py-3" />
+                  </label>
+                </>
+              )}
+            </fieldset>
 
             <div className="border-t pt-5 space-y-4">
               <h3 className="font-bold">

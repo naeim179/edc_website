@@ -3,6 +3,7 @@ import {
   redirect,
 } from "next/navigation";
 
+import { paypalSandboxConfigured } from "@/lib/paypal-sandbox";
 import AppShell from "@/components/AppShell";
 import SubscriptionCheckout from "@/components/SubscriptionCheckout";
 
@@ -58,6 +59,8 @@ export default async function CheckoutPage({
       course_type,
       registration_open,
       payment_mode,
+      paypal_sandbox_plan_id,
+      paypal_sandbox_price_cents,
       max_students,
       group_day_of_week,
       group_start_time,
@@ -276,6 +279,9 @@ export default async function CheckoutPage({
     <AppShell>
       <SubscriptionCheckout
         paymentMode={course.payment_mode}
+        paypalSandboxCents={!course.is_free && course.paypal_sandbox_plan_id && paypalSandboxConfigured()
+          ? course.paypal_sandbox_price_cents
+          : null}
         initialPaymentMethod={query.method === "cliq" ? "cliq" : query.method === "paytabs" ? "paytabs" : undefined}
         courseId={
           course.id

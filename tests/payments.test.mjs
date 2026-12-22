@@ -388,3 +388,48 @@ test('A course-wide zero price activates the selected term without creating an o
  await assert.rejects(action.createOrder('course',3,true,'paytabs'),/REDIRECT:\/courses\/course/);
  assert.deepEqual(calls,[['student','course',3,null]]);
 });
+
+test('PayPal sandbox approval checks the monthly price before creating a subscription', async () => {
+  const calls = [];
+  const validPlan = {
+    status: "ACTIVE",
+    billing_cycles: [{
+      tenure_type: "REGULAR", total_cycles: 0,
+      frequency: { interval_unit: "MONTH", interval_count: 1 },
+      pricing_scheme: { fixed_price: { value: "5.00", currency_code: "USD" } },
+    }],
+  };
+  const paypal = load('lib/paypal-sandbox.ts', { 'server-only': {} }, {
+    PAYPAL_SANDBOX_CLIENT_ID: 'sandbox-id', PAYPAL_SANDBOX_CLIENT_SECRET: 'sandbox-secret',
+  }, {
+    Buffer,
+    fetch: async (url, init) => {
+      calls.push({ url, init });
+      if (url.endsWith('/token')) return Response.json({ access_token: 'test-token' });
+      if (url.includes('/plans/')) return Response.json(validPlan);
+      return Response.json({ links: [{ rel: 'approve', href: 'https://www.sandbox.paypal.com/checkoutnow' }] });
+    },
+  });
+
+  const callback = new URL('https://academy.example/checkout/course/paypal-sandbox');
+  await assert.rejects(paypal.createSandboxApproval('P-TEST', 7000, 'checkout:course:student', callback), /monthly price/);
+  assert.equal(calls.filter(({ url }) => url.endsWith('/subscriptions')).length, 0);
+  assert.equal(
+    await paypal.createSandboxApproval('P-TEST', 500, 'checkout:course:student', callback),
+    'https://www.sandbox.paypal.com/checkoutnow'
+  );
+  assert.ok(calls.every(({ url }) => url.startsWith('https://api-m.sandbox.paypal.com/')));
+  const request = JSON.parse(calls.at(-1).init.body);
+  assert.equal(request.plan_id, 'P-TEST');
+  assert.equal(request.custom_id, 'checkout:course:student');
+  assert.equal(request.application_context.return_url, callback.href);
+});
+
+test('PayPal sandbox subscriptions are scoped to the course, buyer and plan', async () => {
+  const paypal = load('lib/paypal-sandbox.ts', { 'server-only': {} }, {}, {
+    fetch: async () => Response.json({ plan_id: 'P-TEST', custom_id: 'checkout:course:student' }),
+  });
+  assert.equal(await paypal.readOwnedSandboxSubscription('token', 'I-TEST', 'P-TEST', 'checkout:course:other'), null);
+  assert.equal(await paypal.readOwnedSandboxSubscription('token', 'I-TEST', 'P-OTHER', 'checkout:course:student'), null);
+  assert.ok(await paypal.readOwnedSandboxSubscription('token', 'I-TEST', 'P-TEST', 'checkout:course:student'));
+});
