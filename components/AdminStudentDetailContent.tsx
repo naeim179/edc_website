@@ -122,10 +122,33 @@ export default function AdminStudentDetailContent({
               : "Student progress reset successfully.",
         });
       } else {
-        await removeStudentEnrollment(
+        const result = await removeStudentEnrollment(
           student.id,
           confirmAction.enrollment.id
         );
+
+        if (!result.ok) {
+          const messages = {
+            pending_payment: isArabic
+              ? "لا يمكن إزالة الطالب الآن. راجع طلب الدفع المعلّق ثم أعد المحاولة."
+              : "Review the pending payment order before removing the student.",
+            unresolved_paytabs: isArabic
+              ? "لا يمكن إزالة الطالب الآن. احسم حالة محاولة الدفع في PayTabs ثم أعد المحاولة."
+              : "Resolve the payment attempt in PayTabs before removing the student.",
+            not_found: isArabic
+              ? "هذا التسجيل غير موجود. تم تحديث قائمة الدورات."
+              : "This enrollment no longer exists. The course list has been refreshed.",
+            failed: isArabic
+              ? "تعذّر إزالة الطالب من الدورة. حاول مرة أخرى."
+              : "Unable to remove the student from the course. Please try again.",
+          };
+          setToast({ type: "error", message: messages[result.reason] });
+          if (result.reason === "not_found") {
+            setConfirmAction(null);
+            router.refresh();
+          }
+          return;
+        }
 
         setToast({
           type: "success",
@@ -138,15 +161,12 @@ export default function AdminStudentDetailContent({
 
       setConfirmAction(null);
       router.refresh();
-    } catch (error) {
+    } catch {
       setToast({
         type: "error",
-        message:
-          error instanceof Error
-            ? error.message
-            : isArabic
-              ? "حدث خطأ أثناء تنفيذ العملية."
-              : "Something went wrong.",
+        message: isArabic
+          ? "تعذّر تأكيد نتيجة العملية. حدّث الصفحة قبل إعادة المحاولة."
+          : "Could not confirm the result. Refresh the page before trying again.",
       });
     } finally {
       setBusy(false);

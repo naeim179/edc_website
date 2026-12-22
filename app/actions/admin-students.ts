@@ -35,30 +35,40 @@ export async function resetStudentProgress(
 export async function removeStudentEnrollment(
   studentId: string,
   enrollmentId: string
-) {
+): Promise<
+  | { ok: true }
+  | { ok: false; reason: "pending_payment" | "unresolved_paytabs" | "not_found" | "failed" }
+> {
   await requirePermission("manage_students");
 
   if (!studentId || !enrollmentId) {
-    throw new Error("بيانات غير صالحة");
+    return { ok: false, reason: "not_found" };
   }
 
   const admin = createAdminClient();
-
-  const { error } = await admin.rpc(
-    "admin_remove_student_enrollment",
-    {
-      p_student_id: studentId,
-      p_enrollment_id: enrollmentId,
-    }
-  );
+  const { error } = await admin.rpc("admin_remove_student_enrollment", {
+    p_student_id: studentId,
+    p_enrollment_id: enrollmentId,
+  });
 
   if (error) {
-    throw new Error(error.message);
+    switch (error.message) {
+      case "ADMIN_REMOVE_BLOCKED_PENDING_ORDER":
+        return { ok: false, reason: "pending_payment" };
+      case "ADMIN_REMOVE_BLOCKED_UNRESOLVED_PAYTABS":
+        return { ok: false, reason: "unresolved_paytabs" };
+      case "Enrollment not found":
+        return { ok: false, reason: "not_found" };
+      default:
+        console.error("Could not remove student enrollment", { code: error.code });
+        return { ok: false, reason: "failed" };
+    }
   }
 
   revalidatePath("/admin/students");
   revalidatePath(`/admin/students/${studentId}`);
   revalidatePath("/my-courses");
+  return { ok: true };
 }
 
 export async function extendStudentSubscription(
