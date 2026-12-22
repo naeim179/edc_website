@@ -6,7 +6,7 @@ import "./calm-theme.css";
 import { LanguageProvider } from "@/components/LanguageProvider";
 
 export const metadata: Metadata = {
-  title: "منصتي التعليمية",
+  title: "Your Way Academy",
   description: "منصة تعليمية عربية",
 };
 
