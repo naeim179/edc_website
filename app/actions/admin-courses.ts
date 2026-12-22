@@ -405,6 +405,12 @@ async function createCourse(
       "is_free"
     ) === "on";
 
+  const paymentMode = formData.get("payment_mode") ?? "both";
+  if (paymentMode !== "both" && paymentMode !== "paytabs" &&
+      (paymentMode !== "cliq" || courseType === "private")) {
+    throw new CourseValidationError("paymentMode");
+  }
+
   const coursePrice =
     isFree
       ? 0
@@ -487,6 +493,7 @@ async function createCourse(
         courseType,
       delivery_type:
         deliveryType,
+      payment_mode: paymentMode,
       price:
         coursePrice,
       currency:
@@ -672,6 +679,12 @@ async function updateCourse(
       "is_free"
     ) === "on";
 
+  const paymentMode = formData.get("payment_mode") ?? "both";
+  if (paymentMode !== "both" && paymentMode !== "paytabs" &&
+      (paymentMode !== "cliq" || courseType === "private")) {
+    throw new CourseValidationError("paymentMode");
+  }
+
   const coursePrice =
     isFree
       ? 0
@@ -752,6 +765,7 @@ async function updateCourse(
         imageUrl || null,
       delivery_type:
         deliveryType,
+      payment_mode: paymentMode,
       price:
         coursePrice,
       currency:

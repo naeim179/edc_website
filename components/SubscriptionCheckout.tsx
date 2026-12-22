@@ -22,6 +22,7 @@ type BookingSlot = {
 };
 
 type Props = {
+  paymentMode?: string;
   initialPaymentMethod?: "paytabs" | "cliq";
   courseId: string;
   title: string;
@@ -156,6 +157,7 @@ export default function SubscriptionCheckout({
   monthlyPriceUsd,
   courseType,
   isRenewal,
+  paymentMode,
   initialPaymentMethod,
   groupDayOfWeek,
   groupStartTime,
@@ -255,7 +257,12 @@ export default function SubscriptionCheckout({
     useState<
       "paytabs" |
       "cliq" | null
-    >(initialPaymentMethod ?? null);
+    >(
+      (initialPaymentMethod === "paytabs" && paymentMode === "cliq") ||
+      (initialPaymentMethod === "cliq" && (paymentMode === "paytabs" || (courseType === "private" && !isRenewal)))
+        ? null
+        : initialPaymentMethod ?? null
+    );
 
   const [
     secondsLeft,
@@ -769,7 +776,7 @@ export default function SubscriptionCheckout({
                 </h2>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <button
+                  {paymentMode !== "cliq" && <button
                     type="button"
                     aria-pressed={paymentMethod === "paytabs"}
                     onClick={() =>
@@ -795,9 +802,9 @@ export default function SubscriptionCheckout({
                     <p className="mt-1 text-xs text-[var(--brand-text-muted)]">
                       {isArabic ? "دفع إلكتروني مباشر" : "Direct Online Payment"}
                     </p>
-                  </button>
+                  </button>}
 
-                  {!privateNewBooking && (
+                  {!privateNewBooking && paymentMode !== "paytabs" && (
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "cliq"}

@@ -183,7 +183,8 @@ export async function createOrder(
         discount_type,
         discount_value,
         course_type,
-        registration_open
+        registration_open,
+        payment_mode
       `)
       .eq(
         "id",
@@ -577,6 +578,10 @@ export async function createOrder(
     redirect(
       `/courses/${courseId}`
     );
+  }
+
+  if (course.payment_mode !== "both" && course.payment_mode !== paymentMethod) {
+    throw new Error("طريقة الدفع غير متاحة لهذه الدورة");
   }
 
   const description =
