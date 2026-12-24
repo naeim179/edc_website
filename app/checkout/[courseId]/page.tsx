@@ -59,7 +59,6 @@ export default async function CheckoutPage({
       course_type,
       registration_open,
       payment_mode,
-      paypal_sandbox_plan_id,
       paypal_sandbox_price_cents,
       max_students,
       group_day_of_week,
@@ -279,7 +278,7 @@ export default async function CheckoutPage({
     <AppShell>
       <SubscriptionCheckout
         paymentMode={course.payment_mode}
-        paypalSandboxCents={!course.is_free && course.paypal_sandbox_plan_id && paypalSandboxConfigured()
+        paypalSandboxCents={!course.is_free && paypalSandboxConfigured()
           ? course.paypal_sandbox_price_cents
           : null}
         initialPaymentMethod={query.method === "cliq" ? "cliq" : query.method === "paytabs" ? "paytabs" : undefined}

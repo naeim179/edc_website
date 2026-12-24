@@ -55,7 +55,7 @@ export default function CourseForm({
     course?.is_free ?? false
   );
 
-  const [paypalSandbox, setPaypalSandbox] = useState(Boolean(course?.paypal_sandbox_plan_id));
+  const [paypalSandbox, setPaypalSandbox] = useState(Boolean(course?.paypal_sandbox_price_cents));
   const [paymentMode, setPaymentMode] = useState(course?.payment_mode ?? "both");
   const [courseType, setCourseType] = useState<"group" | "private">(
     course?.course_type === "private" ? "private" : "group"
@@ -362,9 +362,9 @@ export default function CourseForm({
               {paypalSandbox && (
                 <>
                   <label className="block">
-                    {language === "ar" ? "معرّف خطة Sandbox" : "Sandbox plan ID"}
-                    <input name="paypal_sandbox_plan_id" required defaultValue={course?.paypal_sandbox_plan_id ?? ""}
-                      placeholder="P-…" className="mt-1 w-full rounded-xl border px-4 py-3" />
+                    {language === "ar" ? "معرّف خطة Sandbox (اختياري)" : "Sandbox plan ID (optional)"}
+                    <input name="paypal_sandbox_plan_id" defaultValue={course?.paypal_sandbox_plan_id ?? ""}
+                      placeholder={language === "ar" ? "اتركه فارغًا لإنشاء الخطة تلقائيًا" : "Leave empty to create a plan automatically"} className="mt-1 w-full rounded-xl border px-4 py-3" />
                   </label>
                   <label className="block">
                     {language === "ar" ? "السعر الشهري للتجربة (USD)" : "Sandbox monthly price (USD)"}

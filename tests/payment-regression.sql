@@ -376,4 +376,39 @@ begin
     where s.student_id=student and s.course_id=course
   ) then raise exception 'Dispute removed independent access or retained renewal'; end if;
 end $$;
+-- Sandbox registration retries and late events cannot extend real access.
+do $$
+declare
+  student constant uuid := 'd0000000-0000-4000-8000-000000000001';
+  course constant uuid := 'd1000000-0000-4000-8000-000000000001';
+  registration uuid;
+  first_payment timestamptz := now() - interval '1 hour';
+  original_expiry timestamptz;
+  sandbox_expiry timestamptz;
+begin
+  if has_table_privilege('authenticated','public.paypal_sandbox_registrations','update')
+    or has_function_privilege('authenticated','public.sync_paypal_sandbox_registration(uuid,text,text,timestamptz)','execute') then
+    raise exception 'Sandbox registration write boundary exposed';
+  end if;
+  select expires_at into original_expiry from public.subscriptions where student_id=student and course_id=course;
+  insert into public.paypal_sandbox_registrations(student_id,course_id,plan_id,price_cents,created_at)
+  values(student,course,'P-TEST',500,first_payment) returning id into registration;
+  if not public.sync_paypal_sandbox_registration(registration,'I-TEST','ACTIVE',first_payment)
+    then raise exception 'Sandbox payment was not recorded'; end if;
+  select paid_until into sandbox_expiry from public.paypal_sandbox_registrations where id=registration;
+  if sandbox_expiry is distinct from public.add_calendar_months_clamped(first_payment,1) then
+    raise exception 'Sandbox paid period incorrect';
+  end if;
+  perform public.sync_paypal_sandbox_registration(registration,'I-TEST','CANCELLED',null);
+  perform public.sync_paypal_sandbox_registration(registration,'I-TEST','ACTIVE',first_payment);
+  if public.sync_paypal_sandbox_registration(registration,'I-OTHER','ACTIVE',first_payment)
+    or exists(select 1 from public.paypal_sandbox_registrations where id=registration and
+      (status <> 'CANCELLED' or paid_until is distinct from sandbox_expiry)) then
+    raise exception 'Stale event updated the wrong registration or reactivated renewal';
+  end if;
+  if (select expires_at from public.subscriptions where student_id=student and course_id=course) is distinct from original_expiry then
+    raise exception 'Sandbox payment changed paid course access';
+  end if;
+end $$;
+
 rollback;
