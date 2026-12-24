@@ -433,3 +433,46 @@ test('PayPal sandbox subscriptions are scoped to the course, buyer and plan', as
   assert.equal(await paypal.readOwnedSandboxSubscription('token', 'I-TEST', 'P-OTHER', 'checkout:course:student'), null);
   assert.ok(await paypal.readOwnedSandboxSubscription('token', 'I-TEST', 'P-TEST', 'checkout:course:student'));
 });
+
+test('PayPal webhook verification uses the configured webhook and rejects failed verification', async () => {
+  const paypal = load('lib/paypal-billing.ts', { 'server-only': {} }, {}, { Headers });
+  const headers = new Headers({
+    'paypal-transmission-id': 'event', 'paypal-transmission-time': '2026-12-01T12:00:00Z',
+    'paypal-transmission-sig': 'test-signature', 'paypal-cert-url': 'https://api-m.sandbox.paypal.com/cert',
+    'paypal-auth-algo': 'SHA256withRSA',
+  });
+  const event = { event_type: 'PAYMENT.SALE.COMPLETED' };
+  let requestCount = 0;
+  const client = {
+    webhookId: 'sandbox-webhook',
+    request: async (route, body) => {
+      requestCount++;
+      assert.equal(route, '/v1/notifications/verify-webhook-signature');
+      assert.equal(body.webhook_id, 'sandbox-webhook');
+      assert.equal(body.webhook_event, event);
+      return { verification_status: 'FAILURE' };
+    },
+  };
+  assert.equal(await paypal.verifyPayPalWebhook(client, new Headers(), event), false);
+  assert.equal(await paypal.verifyPayPalWebhook(client, headers, event), false);
+  assert.equal(requestCount, 1);
+});
+
+test('PayPal renewal settlement accepts only the matching completed USD transaction', async () => {
+  const paypal = load('lib/paypal-billing.ts', { 'server-only': {} });
+  const paidAt = new Date().toISOString();
+  const client = {
+    request: async (path) => {
+      assert.match(path, /^\/v1\/billing\/subscriptions\/I-TEST\/transactions\?/);
+      return { transactions: [
+        { id: 'SALE-PENDING', status: 'PENDING', time: paidAt },
+        { id: 'SALE-OK', status: 'COMPLETED', time: paidAt,
+          amount_with_breakdown: { gross_amount: { currency_code: 'USD', value: '5.00' } } },
+      ] };
+    },
+  };
+  assert.equal(await paypal.getCompletedPayPalTransaction(client, 'I-TEST', 'SALE-PENDING', paidAt), null);
+  const tx = await paypal.getCompletedPayPalTransaction(client, 'I-TEST', 'SALE-OK', paidAt);
+  assert.equal(tx.cents, 500);
+  assert.equal(tx.paidAt, paidAt);
+});

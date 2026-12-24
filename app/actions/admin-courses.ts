@@ -406,11 +406,11 @@ async function createCourse(
     ) === "on";
 
   const sandboxEnabled = !isFree && formData.get("paypal_sandbox_enabled") === "on";
-  const paypalPlanId = sandboxEnabled ? String(formData.get("paypal_sandbox_plan_id") ?? "").trim() : null;
+  const paypalPlanId = sandboxEnabled ? String(formData.get("paypal_sandbox_plan_id") ?? "").trim() || null : null;
   const paypalPrice = sandboxEnabled ? String(formData.get("paypal_sandbox_price") ?? "").trim() : "";
   const paypalPriceCents = sandboxEnabled ? Math.round(Number(paypalPrice) * 100) : null;
   if (sandboxEnabled && (
-    !paypalPlanId || !/^P-[A-Z0-9]{1,64}$/.test(paypalPlanId) ||
+    (paypalPlanId !== null && !/^P-[A-Z0-9]{1,64}$/.test(paypalPlanId)) ||
     !/^\d{1,5}(?:\.\d{1,2})?$/.test(paypalPrice) || !paypalPriceCents
   )) throw new CourseValidationError("paypalSandbox");
 
@@ -691,11 +691,11 @@ async function updateCourse(
     ) === "on";
 
   const sandboxEnabled = !isFree && formData.get("paypal_sandbox_enabled") === "on";
-  const paypalPlanId = sandboxEnabled ? String(formData.get("paypal_sandbox_plan_id") ?? "").trim() : null;
+  const paypalPlanId = sandboxEnabled ? String(formData.get("paypal_sandbox_plan_id") ?? "").trim() || null : null;
   const paypalPrice = sandboxEnabled ? String(formData.get("paypal_sandbox_price") ?? "").trim() : "";
   const paypalPriceCents = sandboxEnabled ? Math.round(Number(paypalPrice) * 100) : null;
   if (sandboxEnabled && (
-    !paypalPlanId || !/^P-[A-Z0-9]{1,64}$/.test(paypalPlanId) ||
+    (paypalPlanId !== null && !/^P-[A-Z0-9]{1,64}$/.test(paypalPlanId)) ||
     !/^\d{1,5}(?:\.\d{1,2})?$/.test(paypalPrice) || !paypalPriceCents
   )) throw new CourseValidationError("paypalSandbox");
 

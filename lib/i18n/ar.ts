@@ -664,7 +664,7 @@ export const ar = {
       privateSchedule: "أضف موعدًا خاصًا واحدًا على الأقل قبل نشر الدورة مع فتح التسجيل.",
       courseType: "اختر نوع الدورة.",
       title: "أدخل اسم الدورة.",
-      paypalSandbox: "أدخل معرّف خطة PayPal Sandbox وسعرها الشهري بالدولار.",
+      paypalSandbox: "أدخل سعر PayPal Sandbox الشهري بالدولار، وتحقّق من معرّف الخطة إذا أدخلته.",
       paymentMode: "اختَر طريقة دفع متاحة لهذه الدورة.",
       deliveryType: "اختر نوع المحتوى.",
       price: "أدخل سعرًا صالحًا.",
