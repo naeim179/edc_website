@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import {
   useEffect,
@@ -79,6 +80,62 @@ const DAYS_EN = [
   "Friday",
   "Saturday",
 ];
+
+const paymentCardClass = "flex w-full items-center gap-3 rounded-2xl border border-[var(--brand-border)] bg-[var(--brand-surface)] p-3 text-start text-[var(--brand-text)] transition-colors hover:border-[var(--brand-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-ink)] aria-pressed:border-[var(--brand-ink)] aria-pressed:bg-[var(--brand-ink-soft)]";
+
+function PaymentBrand({
+  name,
+  description,
+  badge,
+}: {
+  name: "PayTabs" | "CliQ" | "PayPal";
+  description: string;
+  badge?: string;
+}) {
+  return (
+    <>
+      <span aria-hidden="true" className="flex h-12 w-16 shrink-0 items-center justify-center rounded-xl border border-[#dce7ef] bg-[#f8fbff]">
+        {name === "PayTabs" && (
+          <Image src="/payment-brands/paytabs.png" alt="" width={174} height={201} unoptimized className="h-7 w-auto" />
+        )}
+        {name === "PayPal" && (
+          <Image src="/payment-brands/paypal.png" alt="" width={100} height={26} unoptimized className="h-auto w-12" />
+        )}
+        {name === "CliQ" && (
+          <span dir="ltr" className="text-lg font-extrabold text-[#443280]">CliQ</span>
+        )}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          <bdi className="text-base font-extrabold" dir="ltr">{name}</bdi>
+          {badge && (
+            <span className="rounded-md bg-[#fff0ca] px-1.5 py-0.5 text-xs font-bold text-[#674100]">
+              {badge}
+            </span>
+          )}
+        </span>
+        <span className="mt-1 block text-xs leading-relaxed text-[var(--brand-text-muted)]">
+          {description}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function PaymentSelection({ selected }: { selected: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`grid size-5 shrink-0 place-items-center rounded-full border text-xs font-bold ${
+        selected
+          ? "border-[var(--brand-ink)] bg-[var(--brand-ink)] text-[var(--brand-on-ink)]"
+          : "border-[var(--brand-text-muted)]"
+      }`}
+    >
+      {selected ? "✓" : null}
+    </span>
+  );
+}
 
 function formatTime(
   value:
@@ -780,61 +837,27 @@ export default function SubscriptionCheckout({
                 </h2>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {paymentMode !== "cliq" && <button
-                    type="button"
-                    aria-pressed={paymentMethod === "paytabs"}
-                    onClick={() =>
-                      setPaymentMethod(
-                        "paytabs"
-                      )
-                    }
-                    className={`rounded-2xl border p-4 text-right ${
-                      paymentMethod ===
-                      "paytabs"
-                        ? "border-[#1B4B43] bg-[#F7F3EC]"
-                        : "border-[#E8E1D4]"
-                    }`}
-                  >
-                    <p className="text-xl">
-                      💳
-                    </p>
-
-                    <p className="mt-2 font-bold">
-                      PayTabs
-                    </p>
-
-                    <p className="mt-1 text-xs text-[var(--brand-text-muted)]">
-                      {isArabic ? "دفع إلكتروني مباشر" : "Direct Online Payment"}
-                    </p>
-                  </button>}
+                  {paymentMode !== "cliq" && (
+                    <button
+                      type="button"
+                      aria-pressed={paymentMethod === "paytabs"}
+                      onClick={() => setPaymentMethod("paytabs")}
+                      className={paymentCardClass}
+                    >
+                      <PaymentBrand name="PayTabs" description={isArabic ? "دفع إلكتروني مباشر" : "Direct online payment"} />
+                      <PaymentSelection selected={paymentMethod === "paytabs"} />
+                    </button>
+                  )}
 
                   {!privateNewBooking && paymentMode !== "paytabs" && (
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "cliq"}
-                      onClick={() =>
-                        setPaymentMethod(
-                          "cliq"
-                        )
-                      }
-                      className={`rounded-2xl border p-4 text-right ${
-                        paymentMethod ===
-                        "cliq"
-                          ? "border-[#1B4B43] bg-[#F7F3EC]"
-                          : "border-[#E8E1D4]"
-                      }`}
+                      onClick={() => setPaymentMethod("cliq")}
+                      className={paymentCardClass}
                     >
-                      <p className="text-xl">
-                        📱
-                      </p>
-
-                      <p className="mt-2 font-bold">
-                        CliQ
-                      </p>
-
-                      <p className="mt-1 text-xs text-[var(--brand-text-muted)]">
-                        {isArabic ? "تحويل يدوي" : "Manual Transfer"}
-                      </p>
+                      <PaymentBrand name="CliQ" description={isArabic ? "تحويل يدوي" : "Manual transfer"} />
+                      <PaymentSelection selected={paymentMethod === "cliq"} />
                     </button>
                   )}
                 </div>
@@ -848,26 +871,27 @@ export default function SubscriptionCheckout({
             )}
 
           {paypalLiveHref && !couponValid && months === 1 && (
-            <Link href={paypalLiveHref}
-              className="mt-4 block rounded-2xl border border-[var(--brand-border)] p-4 text-start">
-              <span className="block font-bold">PayPal</span>
-              <span className="mt-1 block text-sm text-[var(--brand-text-muted)]">
-                {isArabic
+            <Link href={paypalLiveHref} className={`mt-3 ${paymentCardClass}`}>
+              <PaymentBrand
+                name="PayPal"
+                description={isArabic
                   ? `${monthlyPriceUsd.toFixed(2)} USD شهريًا · تجديد تلقائي`
                   : `${monthlyPriceUsd.toFixed(2)} USD/month · Automatic renewal`}
-              </span>
+              />
+              <span aria-hidden="true" className="shrink-0 font-bold text-[var(--brand-ink)] rtl:rotate-180">→</span>
             </Link>
           )}
 
           {paypalSandboxCents && !isFreeCoupon && totalUsd > 0 ? (
-            <Link href={`/checkout/${courseId}/paypal-sandbox`}
-              className="mt-4 block rounded-2xl border border-[var(--brand-border)] p-4 text-start">
-              <span className="block font-bold">PayPal Sandbox</span>
-              <span className="mt-1 block text-sm text-[var(--brand-text-muted)]">
-                {isArabic
+            <Link href={`/checkout/${courseId}/paypal-sandbox`} className={`mt-3 ${paymentCardClass}`}>
+              <PaymentBrand
+                name="PayPal"
+                badge={isArabic ? "تجريبي" : "Sandbox"}
+                description={isArabic
                   ? `${(paypalSandboxCents / 100).toFixed(2)} USD شهريًا · اشتراك تجريبي`
                   : `${(paypalSandboxCents / 100).toFixed(2)} USD/month · Test subscription`}
-              </span>
+              />
+              <span aria-hidden="true" className="shrink-0 font-bold text-[var(--brand-ink)] rtl:rotate-180">→</span>
             </Link>
           ) : null}
 
