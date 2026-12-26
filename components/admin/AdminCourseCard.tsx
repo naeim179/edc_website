@@ -307,22 +307,24 @@ export default function AdminCourseCard({
           </Link>
 
 
-          <Link
-            href={`/courses/${course.id}`}
-            target="_blank"
-            className="
-              col-span-2
-              rounded-xl
-              bg-blue-50
-              text-blue-700
-              py-2
-              text-center
-              font-bold
-              text-sm
-            "
-          >
-            {t.adminCourseCard.viewAsStudent}
-          </Link>
+          {course.is_published && (
+            <Link
+              href={`/courses/${course.id}`}
+              target="_blank"
+              className="
+                col-span-2
+                rounded-xl
+                bg-blue-50
+                text-blue-700
+                py-2
+                text-center
+                font-bold
+                text-sm
+              "
+            >
+              {t.adminCourseCard.viewAsStudent}
+            </Link>
+          )}
 
         </div>
 

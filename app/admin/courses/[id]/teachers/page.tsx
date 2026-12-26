@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { requirePermission } from "@/lib/auth/admin-access";
 import AppShell from "@/components/AppShell";
 import { createClient } from "@/lib/supabase/server";
 import AssignTeacherForm from "./AssignTeacherForm";
@@ -11,6 +13,7 @@ export default async function CourseTeachersPage({
   params: Promise<{ id: string }>;
 }) {
 
+  await requirePermission("manage_teachers");
   const { id } = await params;
   const language = await getServerLanguage();
   const t = translations[language];
@@ -29,7 +32,7 @@ export default async function CourseTeachersPage({
 
 
 
-  const { data: assignedTeachers } =
+  const { data: assignedTeachers, error: assignmentError } =
     await supabase
       .from("course_instructors")
       .select(`
@@ -46,6 +49,9 @@ export default async function CourseTeachersPage({
 
 
 
+  if (assignmentError) throw new Error("Could not load teacher assignments");
+  const hasAssignedTeacher = Boolean(assignedTeachers?.length);
+
   return (
     <AppShell>
 
@@ -59,10 +65,16 @@ export default async function CourseTeachersPage({
         </h1>
 
 
-        <AssignTeacherForm
-          courseId={id}
-          teachers={teachers ?? []}
-        />
+        {hasAssignedTeacher ? (
+          <p className="rounded-xl border p-4">
+            {language === "ar"
+              ? "للتغيير، أزل التعيين الحالي من صفحة المدرّسين أولًا."
+              : "To change teachers, remove the current assignment from the teachers page first."}{" "}
+            <Link href="/admin/teachers" className="font-bold underline">{t.admin.manageTeachers}</Link>
+          </p>
+        ) : (
+          <AssignTeacherForm courseId={id} teachers={teachers ?? []} />
+        )}
 
 
 
