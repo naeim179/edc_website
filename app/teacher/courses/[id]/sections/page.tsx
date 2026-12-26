@@ -1,5 +1,6 @@
 import AppShell from "@/components/AppShell";
 import TeacherSectionsContent from "@/components/TeacherSectionsContent";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { requireTeacher } from "@/lib/auth/require-teacher";
 import { notFound } from "next/navigation";
@@ -18,7 +19,7 @@ export default async function TeacherSectionsPage({
   const supabase = await createClient();
 
 
-  const { data: assignment } =
+  const { data: assignment, error: assignmentError } =
     await supabase
       .from("course_instructors")
       .select("course_id")
@@ -27,13 +28,14 @@ export default async function TeacherSectionsPage({
       .maybeSingle();
 
 
+  if (assignmentError) throw new Error("Could not verify course assignment");
   if (!assignment) {
     return notFound();
   }
 
 
-  const { data: sections } =
-    await supabase
+  const { data: sections, error: sectionsError } =
+    await createAdminClient()
       .from("sections")
       .select(`
         id,
@@ -46,6 +48,8 @@ export default async function TeacherSectionsPage({
       .eq("course_id", id)
       .order("order_index");
 
+
+  if (sectionsError) throw new Error("Could not load course sections");
 
   return (
     <AppShell>
