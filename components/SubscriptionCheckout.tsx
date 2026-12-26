@@ -94,7 +94,9 @@ function PaymentBrand({
 }) {
   return (
     <>
-      <span aria-hidden="true" className="flex h-12 w-16 shrink-0 items-center justify-center rounded-xl border border-[#dce7ef] bg-[#f8fbff]">
+      <span aria-hidden="true" className={`flex h-12 w-16 shrink-0 items-center justify-center rounded-xl border ${
+        name === "PayTabs" ? "border-[#476bb3] bg-[#213e79]" : "border-[#dce7ef] bg-[#f8fbff]"
+      }`}>
         {name === "PayTabs" && (
           <Image src="/payment-brands/paytabs.png" alt="" width={174} height={201} unoptimized className="h-7 w-auto" />
         )}
