@@ -1,3 +1,4 @@
+import PayPalSummary from "@/components/PayPalSummary";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
@@ -172,9 +173,7 @@ export default async function PayPalPage({ params, searchParams }: {
 
   return (
     <AppShell>
-      <main className="mx-auto max-w-xl space-y-4 px-6 py-10">
-        <h1 className="text-2xl font-bold">PayPal · {course.title}</h1>
-        <p>{text(`${price} USD كل شهر`, `${price} USD every month`)}</p>
+      <PayPalSummary title={course.title} price={price} arabic={isArabic}>
         {result && <p role="status">{result}</p>}
         {reviewed && <p role="alert">{text("تم رصد دفعة تحتاج مراجعة. لا تدفع مرة ثانية وتواصل مع الدعم.", "A payment requires review. Do not pay again. Contact support.")}</p>}
         {row?.last_paid_at && paidUntil && (
@@ -189,7 +188,7 @@ export default async function PayPalPage({ params, searchParams }: {
         {failure && <a className="block underline" href="https://www.paypal.com/myaccount/autopay/" target="_blank" rel="noopener noreferrer">
           {text("إدارة الدفع التلقائي على PayPal", "Manage automatic payments on PayPal")}
         </a>}
-        {row && !row.last_paid_at && !reviewed && row.status !== "APPROVAL_PENDING" && (
+        {row && !row.last_paid_at && !reviewed && ["APPROVED", "ACTIVE"].includes(row.status) && (
           <p role="status">{text("بنتحقق من أول دفعة. حدّث الصفحة بعد قليل.", "The first payment is being verified. Refresh shortly.")}</p>
         )}
         {row && ["CANCELLED", "EXPIRED"].includes(row.status) && (
@@ -199,7 +198,7 @@ export default async function PayPalPage({ params, searchParams }: {
         {query.error && errorMessages[query.error] && <p role="alert">{errorMessages[query.error]}</p>}
         {canCancel && (
           <form action={stop.bind(null, courseId, row!.provider_id!)}>
-            <SandboxSubmit label={text("إيقاف التجديد التلقائي", "Stop automatic renewal")} />
+            <SandboxSubmit cancel label={text("إيقاف التجديد التلقائي", "Stop automatic renewal")} />
           </form>
         )}
         {canStart && !reviewed && (
@@ -219,7 +218,7 @@ export default async function PayPalPage({ params, searchParams }: {
             ? text("افتح الدورة", "Open the course")
             : text("العودة للدورة", "Back to course")}
         </Link>
-      </main>
+      </PayPalSummary>
     </AppShell>
   );
 }

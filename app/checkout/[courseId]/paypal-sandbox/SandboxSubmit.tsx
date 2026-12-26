@@ -2,11 +2,15 @@
 
 import { useFormStatus } from "react-dom";
 
-export default function SandboxSubmit({ label }: { label: string }) {
+export default function SandboxSubmit({ label, cancel }: { label: string; cancel?: boolean }) {
   const { pending } = useFormStatus();
   return (
     <button type="submit" disabled={pending} aria-busy={pending}
-      className="rounded-lg bg-[#003087] px-4 py-2 text-white disabled:opacity-60">
+      className={`w-full rounded-xl px-4 py-3 font-bold transition-colors disabled:opacity-60 ${
+        cancel
+          ? "border border-red-400 hover:bg-red-400/10"
+          : "bg-[#ffc439] text-[#00256b] hover:bg-[#ffb922]"
+      }`}>
       {label}
     </button>
   );
