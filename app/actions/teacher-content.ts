@@ -74,6 +74,7 @@ export async function teacherCreateSection(
   }
 
   revalidatePath(`/teacher/courses/${courseId}`);
+  revalidatePath(`/teacher/courses/${courseId}/sections`);
 }
 
 export async function teacherUpdateSection(
@@ -111,6 +112,7 @@ export async function teacherUpdateSection(
   }
 
   revalidatePath(`/teacher/courses/${courseId}`);
+  revalidatePath(`/teacher/courses/${courseId}/sections`);
 }
 
 export async function teacherDeleteSection(
@@ -133,6 +135,7 @@ export async function teacherDeleteSection(
   }
 
   revalidatePath(`/teacher/courses/${courseId}`);
+  revalidatePath(`/teacher/courses/${courseId}/sections`);
 }
 
 export async function teacherCreateLesson(
