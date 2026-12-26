@@ -4,7 +4,7 @@ import {
 } from "next/navigation";
 
 import { paypalSandboxConfigured } from "@/lib/paypal-sandbox";
-import { livePayPalCheckoutEnabled } from "@/lib/paypal-live";
+import { livePayPalCheckoutEnabled, openPayPalStatuses, readLiveAgreement } from "@/lib/paypal-live";
 import AppShell from "@/components/AppShell";
 import SubscriptionCheckout from "@/components/SubscriptionCheckout";
 
@@ -90,6 +90,13 @@ export default async function CheckoutPage({
 
   if (!user) {
     redirect("/login");
+  }
+
+  if (livePayPalCheckoutEnabled()) {
+    const agreement = await readLiveAgreement(user.id, courseId);
+    if (agreement && openPayPalStatuses.includes(agreement.status)) {
+      redirect(`/checkout/${courseId}/paypal`);
+    }
   }
 
   const {

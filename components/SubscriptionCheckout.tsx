@@ -853,7 +853,10 @@ export default function SubscriptionCheckout({
                     <button
                       type="button"
                       aria-pressed={paymentMethod === "cliq"}
-                      onClick={() => setPaymentMethod("cliq")}
+                      onClick={() => {
+                        setAutoRenew(false);
+                        setPaymentMethod("cliq");
+                      }}
                       className={paymentCardClass}
                     >
                       <PaymentBrand name="CliQ" description={isArabic ? "تحويل يدوي" : "Manual transfer"} />
@@ -882,7 +885,7 @@ export default function SubscriptionCheckout({
             </Link>
           )}
 
-          {paypalSandboxCents && !isFreeCoupon && totalUsd > 0 ? (
+          {paypalSandboxCents && !couponValid && months === 1 && totalUsd > 0 ? (
             <Link href={`/checkout/${courseId}/paypal-sandbox`} className={`mt-3 ${paymentCardClass}`}>
               <PaymentBrand
                 name="PayPal"
@@ -895,7 +898,7 @@ export default function SubscriptionCheckout({
             </Link>
           ) : null}
 
-          {paymentMethod === "paytabs" && (
+          {paymentMethod === "paytabs" && !isFreeCoupon && totalUsd > 0 && (
           <label className="mt-6 flex cursor-pointer items-start justify-between gap-4 rounded-2xl bg-[#F7F3EC] p-4">
             <span>
               <span className="block font-bold text-[#2A2420]">
@@ -1045,13 +1048,9 @@ export default function SubscriptionCheckout({
                         : `Activate Free Subscription${couponMonths ? ` (${couponMonths} month${couponMonths === 1 ? "" : "s"})` : ""}`
                     : !paymentMethod
                       ? (isArabic ? "اختر طريقة الدفع أولًا" : "Choose a payment method first")
-                      : isArabic
-                      ? `دفع ${payableTotalUsd.toFixed(
-                          2
-                        )} USD`
-                      : `Pay ${payableTotalUsd.toFixed(
-                          2
-                        )} USD`
+                      : paymentMethod === "cliq"
+                        ? (isArabic ? "متابعة التحويل عبر CliQ" : "Continue with CliQ")
+                        : (isArabic ? `دفع ${payableTotalUsd.toFixed(2)} USD عبر PayTabs` : `Pay ${payableTotalUsd.toFixed(2)} USD with PayTabs`)
               }
             />
           </div>

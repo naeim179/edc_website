@@ -72,6 +72,20 @@ export default function BuyCourseButton({
     purchase();
   }
 
+  if (recovery.state === "cliq" && recovery.orderId) {
+    return (
+      <div className="space-y-3 text-sm leading-6">
+        <p role="status">{isArabic
+          ? "عندك طلب CliQ معلّق. لتغيير طريقة الدفع، افتح الطلب وألغِه فقط إذا ما حوّلت المبلغ."
+          : "You have a pending CliQ request. To switch methods, open and cancel it only if you have not transferred the money."}</p>
+        <a className="block rounded-xl bg-[var(--brand-ink)] p-3 text-center font-bold text-[var(--brand-on-ink)]"
+          href={`/checkout/success?order=${recovery.orderId}&method=cliq`}>
+          {isArabic ? "مراجعة طلب CliQ" : "Review CliQ request"}
+        </a>
+      </div>
+    );
+  }
+
   const blocked = recovery.state === "checking" || recovery.state === "error" || recovery.state === "review" || recovery.state === "paid" || recovery.state === "reschedule";
 
   return (

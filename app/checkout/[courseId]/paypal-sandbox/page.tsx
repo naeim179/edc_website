@@ -1,3 +1,4 @@
+import PayPalSummary from "@/components/PayPalSummary";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
@@ -150,13 +151,7 @@ export default async function PayPalSandboxCheckout({ params, searchParams }: {
 
   return (
     <AppShell>
-      <main className="mx-auto max-w-xl space-y-4 px-6 py-10">
-        <h1 className="text-2xl font-bold">PayPal Sandbox · {course.title}</h1>
-        <p>{text(`${price} USD كل شهر`, `${price} USD every month`)}</p>
-        <p>{text(
-          "الدفعة التجريبية تُسجَّل ضمن اختبار Sandbox وتظلّ سجلات الدورات الفعلية منفصلة.",
-          "Test payments are tracked in Sandbox. They do not change course access."
-        )}</p>
+      <PayPalSummary title={course.title} price={price} arabic={language === "ar"} sandbox>
         {result && <p role="status">{result}</p>}
         {record?.status === "CANCELLED" && <p role="status">{text("تأكدنا من إلغاء التجديد التجريبي.", "Sandbox renewal cancellation verified.")}</p>}
         {validUntil && (
@@ -173,7 +168,7 @@ export default async function PayPalSandboxCheckout({ params, searchParams }: {
         {query.error === "cancel" && <p role="alert">{text("تعذّر إلغاء الاشتراك التجريبي.", "Could not cancel the test subscription.")}</p>}
         {canCancel && (
           <form action={cancelSubscription.bind(null, courseId, record!.provider_id!)}>
-            <SandboxSubmit label={text("إيقاف التجديد التجريبي", "Cancel test renewal")} />
+            <SandboxSubmit cancel label={text("إيقاف التجديد التجريبي", "Cancel test renewal")} />
           </form>
         )}
         {canStart && (
@@ -184,7 +179,7 @@ export default async function PayPalSandboxCheckout({ params, searchParams }: {
           </form>
         )}
         <Link className="block underline" href={`/courses/${courseId}`}>{text("العودة للدورة", "Back to course")}</Link>
-      </main>
+      </PayPalSummary>
     </AppShell>
   );
 }
