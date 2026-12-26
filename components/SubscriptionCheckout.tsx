@@ -23,6 +23,7 @@ type BookingSlot = {
 
 type Props = {
   paymentMode?: string;
+  paypalLiveHref?: string;
   paypalSandboxCents?: number | null;
   initialPaymentMethod?: "paytabs" | "cliq";
   courseId: string;
@@ -159,6 +160,7 @@ export default function SubscriptionCheckout({
   courseType,
   isRenewal,
   paymentMode,
+  paypalLiveHref,
   paypalSandboxCents,
   initialPaymentMethod,
   groupDayOfWeek,
@@ -844,6 +846,18 @@ export default function SubscriptionCheckout({
                 )}
               </div>
             )}
+
+          {paypalLiveHref && !couponValid && months === 1 && (
+            <Link href={paypalLiveHref}
+              className="mt-4 block rounded-2xl border border-[var(--brand-border)] p-4 text-start">
+              <span className="block font-bold">PayPal</span>
+              <span className="mt-1 block text-sm text-[var(--brand-text-muted)]">
+                {isArabic
+                  ? `${monthlyPriceUsd.toFixed(2)} USD شهريًا · تجديد تلقائي`
+                  : `${monthlyPriceUsd.toFixed(2)} USD/month · Automatic renewal`}
+              </span>
+            </Link>
+          )}
 
           {paypalSandboxCents && !isFreeCoupon && totalUsd > 0 ? (
             <Link href={`/checkout/${courseId}/paypal-sandbox`}

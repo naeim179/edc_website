@@ -135,6 +135,9 @@ export default function AdminStudentDetailContent({
             unresolved_paytabs: isArabic
               ? "لا يمكن إزالة الطالب الآن. احسم حالة محاولة الدفع في PayTabs ثم أعد المحاولة."
               : "Resolve the payment attempt in PayTabs before removing the student.",
+            active_paypal: isArabic
+              ? "أوقف تجديد PayPal وتأكد من انتهاء العملية قبل إزالة تسجيل الطالب."
+              : "Stop PayPal renewal and verify the subscription status before removing the student.",
             not_found: isArabic
               ? "هذا التسجيل غير موجود. تم تحديث قائمة الدورات."
               : "This enrollment no longer exists. The course list has been refreshed.",

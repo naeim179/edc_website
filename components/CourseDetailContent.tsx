@@ -84,6 +84,7 @@ type Props = {
   enrollmentId: string | null;
   hasCourseAccess: boolean;
   subscription: SubscriptionInfo | null;
+  paypalRenewal?: { status: string; failure: boolean } | null;
   completedLessonIds: string[];
   totalLessons: number;
   completedLessons: number;
@@ -198,6 +199,7 @@ export default function CourseDetailContent({
   enrollmentId,
   hasCourseAccess,
   subscription,
+  paypalRenewal,
   completedLessonIds,
   totalLessons,
   completedLessons,
@@ -520,7 +522,25 @@ export default function CourseDetailContent({
 
           {/* SUBSCRIPTION */}
 
-          {enrollmentId && !course.is_free && subscription && (
+          {paypalRenewal && (
+            <section className="mt-5 space-y-2 rounded-xl border border-[var(--brand-border)] p-4">
+              <p className="font-bold">{isArabic ? "اشتراك PayPal" : "PayPal subscription"}</p>
+              {paypalRenewal.failure && (
+                <p>{isArabic ? "ما تم دفع التجديد. حدّث وسيلة الدفع من PayPal." : "Renewal was not paid. Update your payment method in PayPal."}</p>
+              )}
+              {!hasCourseAccess && (
+                <p>{isArabic ? "انتهت الفترة المدفوعة. جدّد الاشتراك لاستعادة الوصول." : "Your paid term has ended. Renew to restore access."}</p>
+              )}
+              {hasCourseAccess && subscription?.daysRemaining != null && subscription.daysRemaining <= 3 && (
+                <p>{isArabic ? "فترتك المدفوعة تنتهي قريبًا. راجع حالة التجديد." : "Your paid term ends soon. Check your renewal status."}</p>
+              )}
+              <Link href={`/checkout/${course.id}/paypal`} className="underline">
+                {isArabic ? "إدارة اشتراك PayPal" : "Manage PayPal subscription"}
+              </Link>
+            </section>
+          )}
+
+          {enrollmentId && !course.is_free && subscription && (!paypalRenewal || ["CANCELLED", "EXPIRED"].includes(paypalRenewal.status)) && (
             <SubscriptionRenewalControls
               courseId={course.id}
               expiresAt={subscription.expiresAt}
@@ -667,7 +687,7 @@ export default function CourseDetailContent({
                 </div>
 
                 <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:flex-wrap">
-                  {enrollmentId && (
+                  {enrollmentId && hasCourseAccess && (
                     <ContactTeacherButton
                       courseId={course.id}
                     />

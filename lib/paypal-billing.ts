@@ -90,10 +90,10 @@ export async function verifyPayPalWebhook(
 export async function getCompletedPayPalTransaction(
   client: PayPalClient,
   subscriptionId: string,
-  transactionId: string,
+  transactionId: string | null,
   occurredAt: string,
 ) {
-  if (!/^I-[A-Z0-9]{1,64}$/.test(subscriptionId) || !/^[A-Z0-9-]{1,128}$/.test(transactionId)) return null;
+  if (!/^I-[A-Z0-9]{1,64}$/.test(subscriptionId) || (transactionId !== null && !/^[A-Z0-9-]{1,128}$/.test(transactionId))) return null;
   const occurrence = Date.parse(occurredAt);
   if (!Number.isFinite(occurrence) || occurrence > Date.now() + 300_000) return null;
   // PayPal's transaction-history API accepts a bounded date range.
@@ -106,8 +106,11 @@ export async function getCompletedPayPalTransaction(
       amount_with_breakdown?: { gross_amount?: { currency_code: string; value: string } };
     }[];
   }>(`/v1/billing/subscriptions/${subscriptionId}/transactions?${query}`);
-  const txn = result.transactions?.find(row => row.id === transactionId && row.status === "COMPLETED");
+  const matches = (result.transactions ?? []).filter(row => row.status === "COMPLETED" &&
+    /^[A-Z0-9-]{1,128}$/.test(row.id) &&
+    (transactionId ? row.id === transactionId : Date.parse(row.time) === occurrence));
+  const txn = matches.length === 1 ? matches[0] : null;
   const amount = txn?.amount_with_breakdown?.gross_amount;
   const cents = amount?.currency_code === "USD" ? usdCents(amount.value) : null;
-  return txn && cents && Number.isFinite(Date.parse(txn.time)) ? { cents, paidAt: txn.time } : null;
+  return txn && cents && Number.isFinite(Date.parse(txn.time)) ? { id: txn.id, cents, paidAt: txn.time } : null;
 }

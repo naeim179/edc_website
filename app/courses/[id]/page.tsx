@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
 
 import AppShell from "@/components/AppShell";
+import { readLiveAgreement } from "@/lib/paypal-live";
+import { paypalConfig } from "@/lib/paypal-billing";
 import CourseDetailContent from "@/components/CourseDetailContent";
 
 import { createClient } from "@/lib/supabase/server";
@@ -393,9 +395,18 @@ export default async function CourseDetailPage({
         )
       : 0;
 
+  const paypalAgreement = user && enrollmentId && !course.is_free && paypalConfig("live")
+    ? await readLiveAgreement(user.id, id)
+    : null;
+
   return (
     <AppShell>
       <CourseDetailContent
+        paypalRenewal={paypalAgreement ? {
+          status: paypalAgreement.status,
+          failure: Boolean(paypalAgreement.failed_at &&
+            (!paypalAgreement.last_paid_at || Date.parse(paypalAgreement.failed_at) > Date.parse(paypalAgreement.last_paid_at))),
+        } : null}
         course={{
           ...course,
           sections,
