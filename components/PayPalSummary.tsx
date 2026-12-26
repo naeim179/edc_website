@@ -12,7 +12,7 @@ type Props = {
 
 export default function PayPalSummary({ title, price, arabic, sandbox, children }: Props) {
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-8 sm:py-14">
+    <div className="mx-auto w-full max-w-xl px-4 py-8 sm:py-14">
       <section className="overflow-hidden rounded-3xl border border-[var(--brand-border)] bg-[var(--brand-surface)] text-[var(--brand-text)] shadow-lg">
         <header className="flex items-center justify-between gap-3 bg-[#f4f8ff] px-5 py-5 sm:px-8">
           <Image src="/payment-brands/paypal.png" alt="PayPal" width={100} height={26} unoptimized />
@@ -43,6 +43,6 @@ export default function PayPalSummary({ title, price, arabic, sandbox, children 
           </div>
         </div>
       </section>
-    </main>
+    </div>
   );
 }
