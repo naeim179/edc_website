@@ -21,9 +21,16 @@ Test with a Sandbox Personal buyer. Confirm first payment and test registration,
 
 ## Live readiness
 
-1. Complete verification of the official PayPal Business account and confirm receipt of USD subscription payments. Create a separate Live REST app with Subscriptions enabled. Keep its secret in Cloudflare. Do not reuse test credentials or plan IDs.
-2. Approve the customer-facing identity and policies, recurring charge consent, cancellation and refunds.
-3. Connect verified Live settlements to production enrollment, booking and payment history. Preserve access through the paid period on cancellation and handle failed renewals, refunds and disputes. Test private slot holds, group capacity, duplicate events and retries.
-4. Enable the verified Live webhook and per-course plan provisioning after the Live integration is ready. Verify it in Sandbox first. Then perform a controlled Live purchase and cancellation before offering it to students.
+The Live checkout is gated by `PAYPAL_LIVE_CHECKOUT_ENABLED` and separate Live credentials. Leave the flag off until the merchant, dispute/refund process, and controlled checkout have been verified. Updating Sandbox credentials cannot activate Live.
 
-Published courses keep their existing PayTabs and CliQ settings until Live PayPal is ready. Free courses require no payment. Initial private bookings retain their booking constraints.
+Live checkout uses the published course’s monthly USD price and provisions the PayPal plan on the first purchase. The buyer approves the recurring charge. Paid sales are checked against PayPal’s transactions for the recorded subscription. The application stores a single order per verified sale, uses the common enrollment/access records, and retains the paid period even if renewal is stopped or fails. A paid renewal grants access again. The normal course and assignment gates use paid expiry; student chat requires at least one accessible course with the same instructor.
+
+Before opening Live to students:
+
+1. Complete verification of the official PayPal Business account and confirm it can receive USD subscription payments. Create a separate Live REST app with Subscriptions enabled.
+2. Approve the published policies and the customer-facing merchant identity. Store `PAYPAL_LIVE_CLIENT_ID`, `PAYPAL_LIVE_CLIENT_SECRET` and `PAYPAL_LIVE_WEBHOOK_ID` in the Cloudflare Worker. Configure the Live webhook at `https://educational-platform.naeemmohmd8.workers.dev/api/paypal/live-webhook` for the same six lifecycle/payment events documented above.
+3. Verify a controlled payment, private-slot confirmation, renewal, cancellation, and an unsuccessful renewal with the provider. A webhook asserting activation alone never unlocks the course. An unsettled or unknown payment requires investigation before collecting again.
+4. Verify the refund and dispute workflow before release. Live refund/reversal reconciliation is not implemented in this change. Review paid sales with no attached order via `paypal_live_sales`, and resolve them with PayPal when capacity or private bookings cannot be fulfilled.
+5. Turn on checkout only after review and release decisions. Existing payments, refunds and support may need attention even if checkout is disabled later. Keep the webhook and renewal management available to service existing agreements.
+
+Free courses require no payment. PayPal bills monthly; the existing multimonth and coupon checkout remains with the currently supported methods.

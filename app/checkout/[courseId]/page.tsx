@@ -4,6 +4,7 @@ import {
 } from "next/navigation";
 
 import { paypalSandboxConfigured } from "@/lib/paypal-sandbox";
+import { livePayPalCheckoutEnabled } from "@/lib/paypal-live";
 import AppShell from "@/components/AppShell";
 import SubscriptionCheckout from "@/components/SubscriptionCheckout";
 
@@ -53,6 +54,7 @@ export default async function CheckoutPage({
       id,
       title,
       price,
+      currency,
       is_free,
       discount_type,
       discount_value,
@@ -278,6 +280,9 @@ export default async function CheckoutPage({
     <AppShell>
       <SubscriptionCheckout
         paymentMode={course.payment_mode}
+        paypalLiveHref={!course.is_free && course.currency === "USD" && monthlyPriceUsd > 0 && livePayPalCheckoutEnabled()
+          ? `/checkout/${courseId}/paypal${privateBookingId ? `?booking=${privateBookingId}` : ""}`
+          : undefined}
         paypalSandboxCents={!course.is_free && paypalSandboxConfigured()
           ? course.paypal_sandbox_price_cents
           : null}

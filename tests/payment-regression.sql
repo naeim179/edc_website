@@ -411,4 +411,150 @@ begin
   end if;
 end $$;
 
+-- Live PayPal payment, duplicate delivery, failed renewal, and recovery.
+reset role;
+insert into auth.users(id,email) values
+ ('e6000000-0000-4000-8000-000000000002','paypal-student@example.test'),
+ ('e6000000-0000-4000-8000-000000000003','paypal-teacher@example.test');
+update public.profiles set role='teacher' where id='e6000000-0000-4000-8000-000000000003';
+insert into public.courses(id,title,is_published,is_free,price,currency,course_type)
+values('e6100000-0000-4000-8000-000000000002','PayPal renewal',true,false,5,'USD','group');
+insert into public.course_instructors(course_id,teacher_id)
+values('e6100000-0000-4000-8000-000000000002','e6000000-0000-4000-8000-000000000003');
+insert into public.paypal_course_plans(course_id,mode,price_cents,plan_id)
+values('e6100000-0000-4000-8000-000000000002','live',500,'P-LIVETEST');
+insert into public.assignments(id,course_id,title) values
+ ('e6300000-0000-4000-8000-000000000001','e6100000-0000-4000-8000-000000000002','PayPal assignment');
+insert into public.sections(id,course_id,title,order_index)
+values ('e6400000-0000-4000-8000-000000000001','e6100000-0000-4000-8000-000000000002','PayPal section',1);
+insert into public.lessons(id,section_id,title,order_index,is_free_preview)
+values ('e6500000-0000-4000-8000-000000000001','e6400000-0000-4000-8000-000000000001','PayPal paid lesson',1,false);
+
+do $$
+declare
+  student constant uuid := 'e6000000-0000-4000-8000-000000000002';
+  teacher constant uuid := 'e6000000-0000-4000-8000-000000000003';
+  course constant uuid := 'e6100000-0000-4000-8000-000000000002';
+  agreement uuid;
+  first_payment timestamptz := now() - interval '1 minute';
+  expires timestamptz;
+begin
+  if has_function_privilege('authenticated','public.settle_verified_paypal_live_sale(uuid,text,text,integer,timestamptz)','execute') then
+    raise exception 'Students can issue PayPal settlement';
+  end if;
+  agreement := public.begin_paypal_live_agreement(student,course,'P-LIVETEST',500,null);
+  if public.begin_paypal_live_agreement(student,course,'P-LIVETEST',500,null) is distinct from agreement then
+    raise exception 'Duplicate live agreement created';
+  end if;
+  if not public.sync_paypal_live_agreement(agreement,'I-LIVETEST','ACTIVE',null) then
+    raise exception 'Could not sync agreement';
+  end if;
+  if private.student_can_work_on_course(student,course,now()) then raise exception 'Activation alone granted access'; end if;
+  if public.settle_verified_paypal_live_sale(agreement,'I-LIVETEST','SALE-UNDERPAY',499,first_payment) <> 'review' then
+    raise exception 'Wrong amount was accepted';
+  end if;
+  if private.student_can_work_on_course(student,course,now()) then raise exception 'Wrong amount granted access'; end if;
+
+  if public.settle_verified_paypal_live_sale(agreement,'I-LIVETEST','SALE-FIRST',500,first_payment) <> 'paid' then
+    raise exception 'First PayPal payment failed';
+  end if;
+  if not private.student_can_work_on_course(student,course,now()) then raise exception 'Verified sale did not grant access'; end if;
+  begin
+    insert into public.orders(user_id,course_id,amount,currency,status,payment_method,source)
+    values(student,course,5,'USD','pending','cliq','manual');
+    raise exception 'Second billing provider accepted during PayPal renewal';
+  exception when raise_exception then
+    if sqlerrm <> 'PAYPAL_SUBSCRIPTION_ALREADY_OPEN' then raise; end if;
+  end;
+  expires := (select expires_at from public.subscriptions where student_id=student and course_id=course);
+  if public.settle_verified_paypal_live_sale(agreement,'I-LIVETEST','SALE-FIRST',500,first_payment) <> 'paid' or
+     (select expires_at from public.subscriptions where student_id=student and course_id=course) is distinct from expires then
+    raise exception 'Duplicate delivery altered access';
+  end if;
+  if (select count(*) from public.orders where payment_method='paypal' and user_id=student and course_id=course) <> 1 then
+    raise exception 'Incorrect PayPal order history';
+  end if;
+  perform public.start_conversation_for_student(student,course,teacher);
+  perform public.sync_paypal_live_agreement(agreement,'I-LIVETEST','SUSPENDED',now());
+  if (select expires_at from public.subscriptions where student_id=student and course_id=course) is distinct from expires then
+    raise exception 'Failed renewal removed the already paid term';
+  end if;
+  update public.subscriptions set expires_at=now()-interval '1 second' where student_id=student and course_id=course;
+end;
+$$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','e6000000-0000-4000-8000-000000000002',true);
+do $$ begin
+  if exists(select 1 from public.conversations where student_id=auth.uid()) then raise exception 'Expired PayPal student saw chat'; end if;
+  if exists(select 1 from public.lessons where id='e6500000-0000-4000-8000-000000000001') then
+    raise exception 'Expired PayPal student saw a paid lesson';
+  end if;
+  if exists(select 1 from public.assignments where id='e6300000-0000-4000-8000-000000000001') then
+    raise exception 'Expired PayPal student saw assignment';
+  end if;
+end $$;
+reset role;
+do $$
+declare
+  a public.paypal_live_agreements%rowtype;
+  renewed_at timestamptz := now();
+  outcome text;
+begin
+  select * into a from public.paypal_live_agreements where provider_id='I-LIVETEST';
+  perform public.sync_paypal_live_agreement(a.id,'I-LIVETEST','ACTIVE',null);
+  outcome := public.settle_verified_paypal_live_sale(a.id,'I-LIVETEST','SALE-RENEWAL',500,renewed_at);
+  if outcome <> 'paid' then
+    raise exception 'Renewal settlement failed: %', (select review_reason from public.paypal_live_sales where provider_sale_id='SALE-RENEWAL');
+  end if;
+  if not private.student_can_work_on_course(a.student_id,a.course_id,now()) then
+    raise exception 'Verified renewal did not restore access';
+  end if;
+  perform public.sync_paypal_live_agreement(a.id,'I-LIVETEST','CANCELLED',null);
+  if not private.student_can_work_on_course(a.student_id,a.course_id,now()) then
+    raise exception 'Cancellation revoked the paid term';
+  end if;
+end $$;
+set local role authenticated;
+do $$ begin
+  if not exists(select 1 from public.conversations where student_id=auth.uid()) then raise exception 'Renewed student did not regain chat'; end if;
+  if not exists(select 1 from public.lessons where id='e6500000-0000-4000-8000-000000000001') then
+    raise exception 'Renewed student did not regain paid lesson access';
+  end if;
+  if not exists(select 1 from public.assignments where id='e6300000-0000-4000-8000-000000000001') then
+    raise exception 'Renewed student did not regain assignment';
+  end if;
+end $$;
+
+-- A private first payment must confirm two slots or be held for review.
+reset role;
+do $$
+declare
+  student constant uuid := 'e6000000-0000-4000-8000-000000000002';
+  course uuid;
+  booking uuid;
+  agreement uuid;
+  result text;
+begin
+  for i in 1..2 loop
+    insert into public.courses(title,is_published,is_free,price,currency,course_type)
+    values('PayPal private '||i,true,false,9,'USD','private') returning id into course;
+    insert into public.private_course_bookings(course_id,student_id,hold_expires_at)
+    values(course,student,now()+interval '1 hour') returning id into booking;
+    insert into public.private_booking_slots(booking_id,day_of_week,start_time,end_time)
+    values(booking,1,'10:00','11:00'),(booking,3,'10:00','11:00');
+    insert into public.paypal_course_plans(course_id,mode,price_cents,plan_id)
+    values(course,'live',900,'P-PRIV'||i);
+    agreement := public.begin_paypal_live_agreement(student,course,'P-PRIV'||i,900,booking);
+    perform public.sync_paypal_live_agreement(agreement,'I-PRIV'||i,'ACTIVE',null);
+    if i=2 then
+      update public.private_course_bookings set hold_expires_at=now()-interval '1 second' where id=booking;
+    end if;
+    result := public.settle_verified_paypal_live_sale(agreement,'I-PRIV'||i,'SALE-PRIV'||i,900,now());
+    if i=1 and (result <> 'paid' or (select status from public.private_course_bookings where id=booking) <> 'confirmed'
+      or not private.student_can_work_on_course(student,course,now())) then raise exception 'Private paid access not granted'; end if;
+    if i=2 and (result <> 'review' or exists(select 1 from public.enrollments where student_id=student and course_id=course))
+      then raise exception 'Expired private hold granted access'; end if;
+  end loop;
+end $$;
+
 rollback;

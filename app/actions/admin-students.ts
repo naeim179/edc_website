@@ -38,7 +38,7 @@ export async function removeStudentEnrollment(
   enrollmentId: string
 ): Promise<
   | { ok: true }
-  | { ok: false; reason: "pending_payment" | "unresolved_paytabs" | "not_found" | "failed" }
+  | { ok: false; reason: "pending_payment" | "unresolved_paytabs" | "active_paypal" | "not_found" | "failed" }
 > {
   await requirePermission("manage_students");
 
@@ -64,6 +64,8 @@ export async function removeStudentEnrollment(
         return { ok: false, reason: "pending_payment" };
       case "ADMIN_REMOVE_BLOCKED_UNRESOLVED_PAYTABS":
         return { ok: false, reason: "unresolved_paytabs" };
+      case "PAYPAL_CANCEL_RENEWAL_BEFORE_REMOVAL":
+        return { ok: false, reason: "active_paypal" };
       case "Enrollment not found":
         return { ok: false, reason: "not_found" };
       default:
