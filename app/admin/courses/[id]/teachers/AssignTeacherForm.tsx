@@ -4,7 +4,7 @@ import {
   assignCourseToTeacher
 } from "@/app/actions/teachers";
 
-import { useId, useTransition } from "react";
+import { useId, useState, useTransition } from "react";
 import { useLanguage } from "@/components/LanguageProvider";
 
 
@@ -26,7 +26,8 @@ export default function AssignTeacherForm({
   const [pending, startTransition] =
     useTransition();
 
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const [error, setError] = useState(false);
   const teacherSelectId = useId();
 
 
@@ -39,21 +40,15 @@ export default function AssignTeacherForm({
       );
 
 
-    startTransition(async()=>{
-
-      const newFormData = new FormData();
-
-      newFormData.set(
-        "courseId",
-        courseId
-      );
-
-
-      await assignCourseToTeacher(
-        teacherId,
-        newFormData
-      );
-
+    setError(false);
+    startTransition(async () => {
+      const assignment = new FormData();
+      assignment.set("courseId", courseId);
+      try {
+        await assignCourseToTeacher(teacherId, assignment);
+      } catch {
+        setError(true);
+      }
     });
 
   }
@@ -105,6 +100,13 @@ export default function AssignTeacherForm({
 
 
 
+      {error && (
+        <p role="alert" className="text-sm font-semibold text-[var(--brand-danger)]">
+          {language === "ar"
+            ? "تعذّر تعيين المدرّس. حدّث الصفحة للتأكد من التعيين الحالي ثم أعد المحاولة."
+            : "Could not assign the teacher. Refresh to check the current assignment before retrying."}
+        </p>
+      )}
       <button
         disabled={pending}
         className="bg-[#087a54] text-white px-6 py-3 rounded-lg font-bold"
