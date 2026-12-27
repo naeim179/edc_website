@@ -95,8 +95,14 @@ async function staffJourney() {
 
   await page.locator('section:has(input[type="email"]) input[type="checkbox"]').first().check();
   await add(candidate.email);
+  await page.getByText("Admin added", {exact:true}).waitFor();
   const row = page.locator("li").filter({hasText:candidate.email});
-  await row.locator("button[aria-expanded]").click();
+  async function openStaffPermissions() {
+    // Reopen from persisted state after the other browser visits a new route.
+    await page.goto("/admin/staff", {waitUntil:"networkidle"});
+    await row.locator('button[aria-expanded="false"]').click();
+    await row.locator('button[aria-expanded="true"]').waitFor();
+  }
   assert.deepEqual(await profile(candidate), {role:"admin",permissions:["manage_courses"],is_super_admin:false});
   const staff = await login(candidate);
   await staff.goto("/admin/courses");
@@ -106,8 +112,11 @@ async function staffJourney() {
   await staff.waitForURL("**/admin");
   assert.equal(await staff.locator('input[type="email"]').count(), 0);
 
-  await row.getByRole("checkbox").first().uncheck();
-  await row.getByRole("checkbox").nth(1).check();
+  await openStaffPermissions();
+  const checks = row.locator('input[type="checkbox"]');
+  assert.ok(await checks.first().isChecked());
+  await checks.first().uncheck();
+  await checks.nth(1).check();
   await button(row,"Save permissions").click();
   await row.getByText("Saved", {exact:true}).waitFor();
   assert.deepEqual((await profile(candidate)).permissions, ["manage_students"]);
@@ -117,6 +126,8 @@ async function staffJourney() {
   await staff.locator("h1").first().waitFor();
   assert.equal(new URL(staff.url()).pathname, "/admin/students");
 
+  await openStaffPermissions();
+  assert.ok(await checks.nth(1).isChecked());
   page.once("dialog", dialog => dialog.accept());
   await button(row,"Remove admin role").click();
   await row.waitFor({state:"detached"});
