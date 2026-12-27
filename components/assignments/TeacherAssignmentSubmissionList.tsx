@@ -51,7 +51,9 @@ export default function TeacherAssignmentSubmissionList({
   assignment,
   submissions,
   quiz,
+  pendingOnly,
 }: {
+  pendingOnly: boolean;
   assignment: {
     id: string;
     title: string;
@@ -116,11 +118,23 @@ export default function TeacherAssignmentSubmissionList({
         </p>
       </div>
 
+      {pendingOnly && (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-bold">{copy.waitingReview} ({submissions.length})</h2>
+          <Link href={`/teacher/assignment-submissions/${assignment.id}`}
+            className="text-[var(--brand-ink)] underline underline-offset-4">
+            {language === "ar" ? "عرض كل التسليمات" : "View all submissions"}
+          </Link>
+        </div>
+      )}
+
       {submissions.length ===
       0 ? (
         <div className="rounded-[24px] border border-dashed border-[var(--brand-border)] bg-[var(--brand-surface)] p-10 text-center text-[var(--brand-text-muted)]">
           {
-            copy.noSubmissions
+            pendingOnly
+              ? (language === "ar" ? "لا توجد تسليمات أخرى بانتظار التصحيح." : "No more submissions to grade.")
+              : copy.noSubmissions
           }
         </div>
       ) : (

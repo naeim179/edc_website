@@ -278,6 +278,9 @@ function refresh(
     `/assignments/${assignmentId}`
   );
 
+  revalidatePath("/teacher/assignment-submissions");
+  revalidatePath(`/teacher/assignment-submissions/${assignmentId}`);
+
   revalidatePath(
     "/teacher/assignments"
   );
