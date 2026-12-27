@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { formatAssignmentDate } from "@/lib/format-assignment-date";
 import { useLanguage } from "@/components/LanguageProvider";
 
 export type AssignmentItem = {
@@ -32,9 +33,6 @@ export default function TeacherAssignmentReviewsContent({ assignments }: { assig
     dueTime(a) - dueTime(b) || a.courseTitle.localeCompare(b.courseTitle, language)
     || a.title.localeCompare(b.title, language) || a.id.localeCompare(b.id)
   ) : selected;
-  const date = new Intl.DateTimeFormat(ar ? "ar-JO" : "en-GB", {
-    timeZone: "Asia/Amman", dateStyle: "medium", timeStyle: "short",
-  });
 
   return (
     <div dir={ar ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 text-[var(--brand-text)] sm:px-6">
@@ -81,7 +79,7 @@ export default function TeacherAssignmentReviewsContent({ assignments }: { assig
                 {item.dueAt ? (
                   <>
                     {ar ? "موعد التسليم" : "Due"}{" "}
-                    <time dateTime={item.dueAt}>{date.format(new Date(item.dueAt))}</time>
+                    <time dateTime={item.dueAt}><bdi dir="ltr">{formatAssignmentDate(item.dueAt, language)}</bdi></time>
                     {ar ? " بتوقيت عمّان" : " Amman time"}
                   </>
                 ) : (ar ? "بدون موعد تسليم" : "No deadline")}

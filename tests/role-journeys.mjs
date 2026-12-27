@@ -182,12 +182,57 @@ async function gradingJourney() {
   const mark = await checked(db.from("assignment_submissions").select("score,status")
     .eq("assignment_id", assignment).eq("student_id",student.id).single());
   assert.deepEqual(mark, {score:87,status:"graded"});
+  await reviewer.context().addCookies([{name:"app-language", value:"ar", url:baseURL}]);
+  await reviewer.setViewportSize({width:390, height:844});
+  await reviewer.goto(queue);
+  await reviewer.getByRole("button", {name:/بانتظار التصحيح/}).waitFor();
+  assert.equal(await reviewer.locator("html").getAttribute("dir"), "rtl");
+  assert.ok(await reviewer.locator("article").first().evaluate(element => {
+    const rect = element.getBoundingClientRect();
+    return rect.left >= 0 && rect.right <= window.innerWidth && element.scrollWidth <= element.clientWidth;
+  }), "The Arabic grading queue must fit the mobile viewport");
   console.log("Instructor scope, deadline order, drafts, late work, grading and student feedback verified");
 }
 
+async function checkoutJourney() {
+  const account = await createAccount("journeybuyer", "student");
+  const course = await checked(db.from("courses").insert({
+    title:"Checkout fixture", course_type:"group", price:25, currency:"USD",
+    is_published:true, is_free:false, registration_open:true, payment_mode:"both",
+  }).select("id").single());
+  const page = await login(account);
+  await page.goto("/checkout/" + course.id);
+  const paytabs = page.getByRole("button", {name:/PayTabs.*Direct online payment/});
+  const cliq = page.getByRole("button", {name:/CliQ.*Manual transfer/});
+  await paytabs.click();
+  await button(page, "Pay 25.00 USD with PayTabs").waitFor();
+  await cliq.click();
+  assert.equal(await paytabs.getAttribute("aria-pressed"), "false");
+  assert.equal(await cliq.getAttribute("aria-pressed"), "true");
+  await button(page, "Continue with CliQ").click();
+  await page.waitForURL(url => url.pathname === "/checkout/success" && url.searchParams.get("method") === "cliq");
+  const order = await checked(db.from("orders").select("id,amount,payment_method,status")
+    .eq("user_id",account.id).eq("course_id",course.id).single());
+  assert.deepEqual(order, {id:new URL(page.url()).searchParams.get("order"),amount:25,payment_method:"cliq",status:"pending"});
+  assert.deepEqual(await checked(db.from("enrollments").select("id")
+    .eq("student_id",account.id).eq("course_id",course.id)), []);
+  console.log("Selecting CliQ replaces PayTabs and creates one pending order without granting access");
+}
+
 try {
-  await gradingJourney();
-  await staffJourney();
+  const failures = [];
+  for (const journey of [gradingJourney, staffJourney, checkoutJourney]) {
+    console.log("Starting", journey.name);
+    try {
+      await journey();
+    } catch (error) {
+      console.error(journey.name, error);
+      failures.push(journey.name);
+    } finally {
+      await Promise.all(browser.contexts().map(context => context.close()));
+    }
+  }
+  assert.deepEqual(failures, []);
 } finally {
   await browser.close();
 }
