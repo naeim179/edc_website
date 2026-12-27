@@ -74,7 +74,7 @@ async function staffJourney() {
     await page.fill('input[type="email"]', email);
     await button(page, "Make admin").click();
   };
-  await page.goto("/admin/staff");
+  await page.goto("/admin/staff", {waitUntil:"networkidle"});
   await add(candidate.email);
   await page.waitForURL("**/admin-security");
   assert.equal((await profile(candidate)).role, "student");
@@ -86,7 +86,7 @@ async function staffJourney() {
   await page.fill("#admin-mfa-code", totp(secret));
   await page.click('form button[type="submit"]');
   await page.waitForURL("**/admin");
-  await page.goto("/admin/staff");
+  await page.goto("/admin/staff", {waitUntil:"networkidle"});
   await add(root.email);
   await page.getByText("You can't edit your own account from here").waitFor();
   await add(peer.email);
@@ -170,15 +170,17 @@ async function gradingJourney() {
   const queue = "/teacher/assignment-submissions";
   await learner.goto(queue);
   await learner.waitForURL(url => !url.pathname.startsWith("/teacher"));
-  await learner.goto("/assignments/" + assignment);
+  await learner.goto("/assignments/" + assignment, {waitUntil:"networkidle"});
   await learner.locator("textarea").first().fill("My short paragraph");
   learner.once("dialog", dialog => dialog.accept());
   await button(learner, "Submit Assignment").click();
   await learner.getByText("Assignment submitted successfully.", {exact:true}).waitFor();
+  const studentSession = learner.context();
+  await learner.close();
   console.log("Student submitted once and cannot open the grading queue");
 
   const reviewer = await login(teacher);
-  await reviewer.goto(queue);
+  await reviewer.goto(queue, {waitUntil: "networkidle"});
   const titles = reviewer.locator("article h2");
   await titles.first().waitFor();
   assert.deepEqual(await titles.allTextContents(), ["Late report","Write a paragraph"]);
@@ -190,19 +192,22 @@ async function gradingJourney() {
   await reviewer.locator("textarea").first().fill("Good examples");
   await button(reviewer, "Save Grade").click();
   await reviewer.getByText("No more submissions to grade.").waitFor();
-  await reviewer.goto(queue);
+  await reviewer.goto(queue, {waitUntil: "networkidle"});
   await titles.first().waitFor();
   assert.deepEqual(await titles.allTextContents(), ["Late report"]);
   await reviewer.getByRole("button", {name:/All assignments/}).click();
   assert.deepEqual((await titles.allTextContents()).sort(), ["Draft only","Late report","Write a paragraph"]);
-  await learner.reload();
-  await learner.getByText("Good examples", {exact:true}).waitFor();
+  // Read feedback on a new visit in the same session. A development server
+  // can refresh the old tab when compiling the teacher's review route.
+  const result = await studentSession.newPage();
+  await result.goto("/assignments/" + assignment);
+  await result.getByText("Good examples", {exact:true}).waitFor();
   const mark = await checked(db.from("assignment_submissions").select("score,status")
     .eq("assignment_id", assignment).eq("student_id",student.id).single());
   assert.deepEqual(mark, {score:87,status:"graded"});
   await reviewer.context().addCookies([{name:"app-language", value:"ar", url:baseURL}]);
   await reviewer.setViewportSize({width:390, height:844});
-  await reviewer.goto(queue);
+  await reviewer.goto(queue, {waitUntil: "networkidle"});
   await reviewer.getByRole("button", {name:/بانتظار التصحيح/}).waitFor();
   assert.equal(await reviewer.locator("html").getAttribute("dir"), "rtl");
   assert.ok(await reviewer.locator("article").first().evaluate(element => {
@@ -219,7 +224,7 @@ async function checkoutJourney() {
     is_published:true, is_free:false, registration_open:true, payment_mode:"both",
   }).select("id").single());
   const page = await login(account);
-  await page.goto("/checkout/" + course.id);
+  await page.goto("/checkout/" + course.id, {waitUntil:"networkidle"});
   const paytabs = page.getByRole("button", {name:/PayTabs.*Direct online payment/});
   const cliq = page.getByRole("button", {name:/CliQ.*Manual transfer/});
   await paytabs.click();
