@@ -1,162 +1,109 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { formatAssignmentDate } from "@/lib/format-assignment-date";
+import { useLanguage } from "@/components/LanguageProvider";
 
-import {
-  useLanguage,
-} from "@/components/LanguageProvider";
-
-
-type AssignmentItem = {
+export type AssignmentItem = {
   id: string;
   title: string;
+  courseId: string;
   courseTitle: string;
+  dueAt: string | null;
   maxScore: number;
   totalSubmissions: number;
   waitingReview: number;
   graded: number;
 };
 
-
-export default function TeacherAssignmentReviewsContent({
-  assignments,
-}: {
-  assignments:
-    AssignmentItem[];
-}) {
-  const {
-    language,
-    t,
-  } =
-    useLanguage();
-
-  const copy =
-    t.assignmentGrading;
+export default function TeacherAssignmentReviewsContent({ assignments }: { assignments: AssignmentItem[] }) {
+  const { language, t } = useLanguage();
+  const copy = t.assignmentGrading;
+  const ar = language === "ar";
+  const [course, setCourse] = useState("");
+  const [pending, setPending] = useState(true);
+  const courses = Array.from(new Map(assignments.map(a => [a.courseId, a.courseTitle])))
+    .sort((a, b) => a[1].localeCompare(b[1], language));
+  const selected = assignments.filter(a => !course || course === a.courseId);
+  const waiting = selected.filter(a => a.waitingReview > 0);
+  const total = waiting.reduce((sum, a) => sum + a.waitingReview, 0);
+  const dueTime = (a: AssignmentItem) => a.dueAt ? Date.parse(a.dueAt) : Infinity;
+  const visible = pending ? waiting.sort((a, b) =>
+    dueTime(a) - dueTime(b) || a.courseTitle.localeCompare(b.courseTitle, language)
+    || a.title.localeCompare(b.title, language) || a.id.localeCompare(b.id)
+  ) : selected;
 
   return (
-    <div
-      dir={
-        language ===
-        "ar"
-          ? "rtl"
-          : "ltr"
-      }
-      className="mx-auto w-full max-w-6xl space-y-6 px-4 py-6 sm:px-6 lg:px-8"
-    >
-      <div>
-        <h1 className="text-3xl font-bold text-[var(--brand-text)]">
-          {
-            copy.pageTitle
-          }
-        </h1>
+    <div dir={ar ? "rtl" : "ltr"} className="mx-auto w-full max-w-5xl space-y-6 px-4 py-6 text-[var(--brand-text)] sm:px-6">
+      <header>
+        <h1 className="text-3xl font-bold">{copy.pageTitle}</h1>
+        <p className="mt-2 text-[var(--brand-text-muted)]">{copy.pageDescription}</p>
+      </header>
 
-        <p className="mt-2 text-[var(--brand-text-muted)]">
-          {
-            copy.pageDescription
-          }
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex max-w-full flex-wrap gap-1 rounded-2xl bg-[var(--brand-ink-soft)] p-1">
+          {[true, false].map(mode => (
+            <button key={String(mode)} type="button" aria-pressed={pending === mode}
+              onClick={() => setPending(mode)}
+              className="min-h-11 rounded-xl px-4 font-bold text-[var(--brand-ink)] aria-pressed:bg-[var(--brand-ink)] aria-pressed:text-[var(--brand-on-ink)]">
+              {mode ? (ar ? "بانتظار التصحيح" : "Needs grading") : (ar ? "كل الواجبات" : "All assignments")}
+              {" "}({mode ? waiting.length : selected.length})
+            </button>
+          ))}
+        </div>
+        <select value={course} onChange={event => setCourse(event.target.value)}
+          aria-label={ar ? "تصفية حسب الدورة" : "Filter by course"}
+          className="min-h-11 w-full max-w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 sm:w-64">
+          <option value="">{ar ? "كل الدورات" : "All courses"}</option>
+          {courses.map(([id, title]) => <option key={id} value={id}>{title}</option>)}
+        </select>
       </div>
 
-      {assignments.length ===
-      0 ? (
-        <div className="rounded-[24px] border border-dashed border-[var(--brand-border)] bg-[var(--brand-surface)] p-10 text-center text-[var(--brand-text-muted)]">
-          {
-            copy.noAssignments
-          }
-        </div>
-      ) : (
-        <div className="grid gap-5 lg:grid-cols-2">
-          {assignments.map(
-            (
-              assignment
-            ) => (
-              <article
-                key={
-                  assignment.id
-                }
-                className="rounded-[26px] border border-[var(--brand-border)] bg-[var(--brand-surface)] p-5 shadow-sm"
-              >
-                <p className="text-sm font-bold text-[var(--brand-text-muted)]">
-                  {
-                    assignment.courseTitle
-                  }
-                </p>
+      <p role="status" className="text-sm text-[var(--brand-text-muted)]">
+        {visible.length === 0
+          ? (!assignments.length ? copy.noAssignments : ar ? "لا توجد تسليمات بانتظار التصحيح." : "No submissions waiting for grading.")
+          : pending
+            ? (ar ? `عدد التسليمات بانتظار التصحيح: ${total} · حسب موعد التسليم، الأقدم أولًا`
+              : `Submissions to grade: ${total} · Earliest deadline first`)
+            : copy.pageTitle + " · " + visible.length}
+      </p>
 
-                <h2 className="mt-1 text-xl font-bold text-[var(--brand-text)]">
-                  {
-                    assignment.title
-                  }
-                </h2>
-
-                <div className="mt-5 grid grid-cols-3 gap-2">
-                  <div className="rounded-2xl bg-slate-50 p-3 text-center">
-                    <p className="text-xs text-slate-500">
-                      {
-                        copy.submissions
-                      }
-                    </p>
-
-                    <p className="mt-1 text-xl font-bold">
-                      {
-                        assignment.totalSubmissions
-                      }
-                    </p>
+      <div className="space-y-4">
+        {visible.map(item => (
+          <article key={item.id} className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-[var(--brand-border)] bg-[var(--brand-surface)] p-5 shadow-sm">
+            <div className="min-w-0 flex-1 basis-60 break-words">
+              <p className="text-sm font-bold text-[var(--brand-ink)]"><bdi>{item.courseTitle}</bdi></p>
+              <h2 className="mt-1 text-xl font-bold"><bdi>{item.title}</bdi></h2>
+              <p className="mt-2 text-sm text-[var(--brand-text-muted)]">
+                {item.dueAt ? (
+                  <>
+                    {ar ? "موعد التسليم" : "Due"}{" "}
+                    <time dateTime={item.dueAt}><bdi dir="ltr">{formatAssignmentDate(item.dueAt, language)}</bdi></time>
+                    {ar ? " بتوقيت عمّان" : " Amman time"}
+                  </>
+                ) : (ar ? "بدون موعد تسليم" : "No deadline")}
+              </p>
+              <p className="mt-1 text-sm text-[var(--brand-text-muted)]">{copy.maxScore} · {item.maxScore}</p>
+            </div>
+            <div className="w-full space-y-3 sm:w-auto">
+              <dl className="grid grid-cols-3 gap-2 text-center">
+                {[[copy.waitingReview, item.waitingReview], [copy.graded, item.graded], [copy.submissions, item.totalSubmissions]].map(([label, count], index) => (
+                  <div key={label} className={`rounded-xl px-2 py-2 ${index === 0 && count ? "bg-[var(--brand-warning-bg)] text-[var(--brand-warning)]" : "bg-[var(--brand-bg)]"}`}>
+                    <dt className="text-xs">{label}</dt>
+                    <dd className="text-lg font-bold">{count}</dd>
                   </div>
-
-                  <div className="rounded-2xl bg-amber-50 p-3 text-center">
-                    <p className="text-xs text-amber-700">
-                      {
-                        copy.waitingReview
-                      }
-                    </p>
-
-                    <p className="mt-1 text-xl font-bold text-amber-800">
-                      {
-                        assignment.waitingReview
-                      }
-                    </p>
-                  </div>
-
-                  <div className="rounded-2xl bg-emerald-50 p-3 text-center">
-                    <p className="text-xs text-emerald-700">
-                      {
-                        copy.graded
-                      }
-                    </p>
-
-                    <p className="mt-1 text-xl font-bold text-emerald-800">
-                      {
-                        assignment.graded
-                      }
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-4 text-sm text-[var(--brand-text-muted)]">
-                  {
-                    copy.maxScore
-                  }
-                  :{" "}
-                  <strong>
-                    {
-                      assignment.maxScore
-                    }
-                  </strong>
-                </div>
-
-                <Link
-                  href={`/teacher/assignment-submissions/${assignment.id}`}
-                  className="mt-5 flex items-center justify-center rounded-2xl bg-[#1B4B43] px-5 py-3 font-bold text-white transition hover:bg-[#123F39]"
-                >
-                  {
-                    copy.reviewSubmissions
-                  }
-                </Link>
-              </article>
-            )
-          )}
-        </div>
-      )}
+                ))}
+              </dl>
+              <Link href={`/teacher/assignment-submissions/${item.id}${pending ? "?pending=1" : ""}`}
+                className="block rounded-xl bg-[var(--brand-ink)] px-4 py-3 text-center font-bold text-[var(--brand-on-ink)] hover:bg-[var(--brand-ink-hover)]">
+                {pending ? (ar ? "بدء التصحيح" : "Start grading") : copy.reviewSubmissions}
+                <span className="sr-only"> · {item.title}</span>
+              </Link>
+            </div>
+          </article>
+        ))}
+      </div>
     </div>
   );
 }

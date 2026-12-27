@@ -204,7 +204,9 @@ function parseAudio(
 
 export default async function TeacherAssignmentSubmissionsPage({
   params,
+  searchParams,
 }: {
+  searchParams: Promise<{ pending?: string }>;
   params: Promise<{
     id: string;
   }>;
@@ -271,6 +273,10 @@ export default async function TeacherAssignmentSubmissionsPage({
     notFound();
   }
 
+  const pendingOnly = !assignment.is_multiple_choice && (await searchParams).pending === "1";
+  const query = admin.from("assignment_submissions")
+    .select("id, student_id, status, attempt_number, submitted_at, content_json, score, feedback, updated_at")
+    .eq("assignment_id", assignment.id);
   const [
     courseResult,
     submissionsResult,
@@ -290,36 +296,9 @@ export default async function TeacherAssignmentSubmissionsPage({
         )
         .maybeSingle(),
 
-      admin
-        .from(
-          "assignment_submissions"
-        )
-        .select(`
-          id,
-          student_id,
-          status,
-          attempt_number,
-          submitted_at,
-          content_json,
-          score,
-          feedback,
-          updated_at
-        `)
-        .eq(
-          "assignment_id",
-          assignment.id
-        )
-        .neq(
-          "status",
-          "draft"
-        )
-        .order(
-          "updated_at",
-          {
-            ascending:
-              false,
-          }
-        ),
+      pendingOnly
+        ? query.in("status", ["submitted", "late"]).order("submitted_at").order("id")
+        : query.neq("status", "draft").order("updated_at", { ascending: false }),
     ]);
 
   if (
@@ -560,6 +539,7 @@ export default async function TeacherAssignmentSubmissionsPage({
   return (
     <AppShell>
       <TeacherAssignmentSubmissionList
+        pendingOnly={pendingOnly}
         quiz={quiz?.data as AssignmentQuiz | undefined}
         assignment={{
           id:
