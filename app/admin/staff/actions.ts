@@ -44,11 +44,14 @@ export async function promoteToAdmin(email: string, permissions: string[]): Prom
   if (!profile) return { ok: false, error: "notFound" };
   if (profile.is_super_admin) return { ok: false, error: "alreadySuper" };
 
-  const { error } = await db
+  const { data: changed, error } = await db
     .from("profiles")
     .update({ role: "admin", permissions: clean(permissions) })
-    .eq("id", id);
+    .eq("id", id)
+    .eq("is_super_admin", false)
+    .select("id");
   if (error) return { ok: false, error: "generic" };
+  if (!changed?.length) return { ok: false, error: "notFound" };
 
   revalidatePath("/admin/staff");
   return { ok: true };
