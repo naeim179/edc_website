@@ -29,7 +29,13 @@ async function login(account) {
   const context = await browser.newContext({baseURL});
   await context.addCookies([{name:"app-language", value:"en", url:baseURL}]);
   const page = await context.newPage();
-  page.setDefaultTimeout(20000);
+  page.setDefaultTimeout(45000);
+  page.on("response", response => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith("/auth/v1/") && response.status() >= 400) {
+      console.warn("Local auth request failed", response.status());
+    }
+  });
   await page.goto("/login", {waitUntil: "networkidle"});
   await page.fill("#login-identifier", account.email);
   await page.fill("#login-password", password);
@@ -73,6 +79,7 @@ async function staffJourney() {
   await page.waitForURL("**/admin-security");
   assert.equal((await profile(candidate)).role, "student");
   console.log("Staff mutations require a second factor");
+  await page.waitForLoadState("networkidle");
   await button(page, "Link authenticator app").click();
   await page.locator("details summary").click();
   const secret = await page.locator("details code").innerText();

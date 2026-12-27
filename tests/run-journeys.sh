@@ -19,8 +19,9 @@ eval "$(node_modules/.bin/supabase status -o env | grep -E '^(API_URL|ANON_KEY|S
 export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
 export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SITE_URL=http://127.0.0.1:3000
 npm install --no-save --ignore-scripts playwright-core@1.56.1
-npm run build -- --webpack
-node_modules/.bin/next start --hostname 127.0.0.1 --port 3000 &
+# Development headers allow the local Supabase origin for browser MFA.
+# The separate application job builds both production targets with strict CSP.
+node_modules/.bin/next dev --webpack --hostname 127.0.0.1 --port 3000 &
 server_pid=$!
 curl -fsS --retry 20 --retry-connrefused --retry-delay 1 "$SITE_URL/login" >/dev/null
 node tests/role-journeys.mjs
