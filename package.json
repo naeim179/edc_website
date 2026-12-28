@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test tests/*.test.mjs",
+    "test:all": "node --test tests/*.test.mjs tests/integration/*.test.mjs",
     "test:db": "bash tests/run-db-tests.sh",
     "typecheck": "next typegen && tsc --noEmit",
     "dev:vinext": "vinext dev --port 3001",
