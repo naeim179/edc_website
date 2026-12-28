@@ -69,6 +69,14 @@ npm run build
 منفذ خارجي ثم يفحص سياسات المحتوى والأسماء والصور ويحذف الحاوية. يستخدم بدائل
 اختبارية لـAuth وStorage؛ يلزم اختبار تكامل على Supabase staging.
 
+فحص `journeys` في GitHub Actions يشغّل `npm run test:all` بعد تجهيز Supabase محلي
+ومؤقت وقبل فحوصات المتصفح. يشمل اختبارات `npm test` واختبار إنشاء طلب CliQ
+وقراءته بحسابين تجريبيين. يتأكد من منع الإدخال المباشر وتكرار الطلب ومن بقاء
+الدورة مغلقة قبل تأكيد الدفع. يمرّر `tests/run-journeys.sh` قيم
+`TEST_CHECKOUT_SUPABASE_URL` و`TEST_CHECKOUT_ANON_KEY` و`TEST_CHECKOUT_SERVICE_ROLE_KEY`
+من البيئة المؤقتة فقط. يفشل الاختبار إذا غاب الإعداد أو لم يكن العنوان
+`http://127.0.0.1:54321`. تُحذف البيانات عند انتهاء الفحص.
+
 إذا منعت البيئة منافذ Turbopack الداخلية: `npm run build -- --webpack`.
 بعد بناء vinext، أعد `npx next typegen` قبل فحص TypeScript أو بناء Next.js.
 اختبار تسوية الدفع في `supabase/staging-expiry-recovery-test.sql` يحتاج staging

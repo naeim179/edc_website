@@ -1,23 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import vm from 'node:vm';
+import { createHmac } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { createHmac, webcrypto } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
-import jwt from 'jsonwebtoken';
-import ts from 'typescript';
+import { load } from './load-module.mjs';
+
 const require = createRequire(import.meta.url);
-function load(file, mocks = {}, env = {}, globals = {}) {
-  const loadedModule = { exports: {} };
-  const code = ts.transpileModule(fs.readFileSync(new URL('../' + file, import.meta.url),'utf8'), {
-    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true, jsx: ts.JsxEmit.ReactJSX }
-  }).outputText;
-  vm.runInNewContext(code, { module: loadedModule, exports: loadedModule.exports,
-    require: name => mocks[name] ?? require(name), process: {env}, URL, URLSearchParams,
-    TextEncoder, TextDecoder, Uint8Array, Response, crypto: webcrypto, AbortSignal, console, ...globals });
-  return loadedModule.exports;
-}
 const env = {PAYTABS_SERVER_KEY:'sandbox-unit-secret',PAYTABS_PROFILE_ID:'123',SITE_URL:'https://academy.example'};
 const cart = 'a0000000-0000-4000-8000-000000000001';
 const order = {id:'order',user_id:'student',course_id:'course'};
@@ -269,75 +256,6 @@ for(const method of ['paytabs','cliq'])test(`An existing manual CliQ order reope
  const admin={rpc:async()=>({data:'open',error:null}),from:table=>({select(){return this;},eq(){return this;},async maybeSingle(){return {data:table==='courses'?{id:'course',title:'cys',price:70,is_published:true,registration_open:true,course_type:'group'}:table==='orders'?{id:'pending-cliq',payment_method:'cliq',source:'manual'}:null};}})};
  const action=load('app/actions/orders.ts',{'@/lib/checkout-recovery-cookie':{},'@/lib/paytabs-reconciliation':{},'next/navigation':{redirect:url=>{throw Error('REDIRECT:'+url);}},'next/cache':{revalidatePath(){}},'@/lib/supabase/server':{createClient:async()=>({auth:{getUser:async()=>({data:{user:{id:'student'}}})}})},'@/lib/supabase/admin':{createAdminClient:()=>admin},'@/lib/paytabs':{},'@/lib/free-enrollment':{calculateFinalPrice:p=>p}});
  await assert.rejects(action.createOrder('course',1,false,method),/REDIRECT:\/checkout\/success\?order=pending-cliq&method=cliq/);
-});
-
-// Run against disposable, migrated PostgREST with a seeded Auth student.
-// Set TEST_CHECKOUT_POSTGREST_URL, TEST_CHECKOUT_JWT_SECRET and TEST_CHECKOUT_STUDENT_ID.
-const checkoutPostgrest = process.env.TEST_CHECKOUT_POSTGREST_URL;
-test('Student SDK insert is denied while the checkout action creates a readable order', {
-  skip: !checkoutPostgrest && 'Requires a disposable PostgREST instance',
-}, async context => {
-  const endpoint = new URL(checkoutPostgrest);
-  assert.equal(endpoint.protocol, 'http:');
-  assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(endpoint.hostname));
-  const secret = process.env.TEST_CHECKOUT_JWT_SECRET;
-  const studentId = process.env.TEST_CHECKOUT_STUDENT_ID;
-  assert.ok(secret && studentId, 'Set the disposable PostgREST signing secret and Auth student ID');
-
-  function client(role, sub) {
-    const token = jwt.sign({ role, sub, aal: 'aal1' }, secret, { expiresIn: '5m' });
-    return createClient(endpoint.origin, token, {
-      accessToken: async () => token,
-      global: { fetch(url, options) {
-        const request = new URL(url);
-        assert.equal(request.origin, endpoint.origin);
-        assert.ok(request.pathname.startsWith('/rest/v1/'));
-        request.pathname = request.pathname.replace('/rest/v1/', '/');
-        return fetch(request, options);
-      } },
-    });
-  }
-
-  const student = client('authenticated', studentId);
-  const admin = client('service_role', studentId);
-  const { data: course, error: createError } = await admin.from('courses').insert({
-    title: 'SDK checkout regression', course_type: 'group', is_published: true,
-    registration_open: true, is_free: false, price: 25,
-  }).select('id').single();
-  assert.equal(createError, null);
-  context.after(async () => {
-    const { error } = await admin.from('courses').delete().eq('id', course.id);
-    assert.equal(error, null);
-  });
-
-  const direct = await student.from('orders').insert({
-    user_id: studentId, course_id: course.id, amount: 25, currency: 'USD',
-    status: 'pending', subscription_months: 1, payment_method: 'cliq', source: 'manual',
-  });
-  assert.equal(direct.status, 403);
-  assert.equal(direct.error?.code, '42501');
-
-  const service = { createAdminClient: () => admin };
-  const { createOrder } = load('app/actions/orders.ts', {
-    '@/lib/checkout-recovery-cookie': {}, '@/lib/paytabs-reconciliation': {}, '@/lib/paytabs': {},
-    'next/cache': { revalidatePath() {} },
-    'next/navigation': { redirect(path) { throw Object.assign(new Error('redirect'), { path }); } },
-    '@/lib/supabase/server': { createClient: async () => ({
-      auth: { getUser: async () => ({ data: { user: { id: studentId } } }) },
-    }) },
-    '@/lib/supabase/admin': service,
-    '@/lib/free-enrollment': load('lib/free-enrollment.ts', { '@/lib/supabase/admin': service }),
-  });
-  let checkoutPath;
-  await assert.rejects(createOrder(course.id, 1, false, 'cliq'), error => {
-    checkoutPath = error.path;
-    return typeof checkoutPath === 'string';
-  });
-  const { data: order, error } = await student.from('orders')
-    .select('id, amount, currency, status, payment_method').eq('course_id', course.id).single();
-  assert.equal(error, null);
-  assert.deepEqual(order, { id: order.id, amount: 25, currency: 'USD', status: 'pending', payment_method: 'cliq' });
-  assert.equal(checkoutPath, `/checkout/success?order=${order.id}&method=cliq`);
 });
 
 test('CliQ cancellation uses the authenticated RPC and never a caller-supplied user ID',async()=>{

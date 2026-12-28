@@ -16,6 +16,11 @@ node_modules/.bin/supabase start -x studio,imgproxy,edge-runtime,logflare,vector
 # Only the local CLI provides credentials. Never read a linked project's env.
 eval "$(node_modules/.bin/supabase status -o env | grep -E '^(API_URL|ANON_KEY|SERVICE_ROLE_KEY)=')"
 [[ "$API_URL" == http://127.0.0.1:54321 && -n "$ANON_KEY" && -n "$SERVICE_ROLE_KEY" ]]
+# Run the SDK + server action regression against this fresh stack. Missing
+# fixtures or setup errors must fail validation, never silently skip checkout.
+TEST_CHECKOUT_SUPABASE_URL="$API_URL" TEST_CHECKOUT_ANON_KEY="$ANON_KEY" \
+  TEST_CHECKOUT_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" npm run test:all
+
 export NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY="$ANON_KEY"
 export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" SITE_URL=http://127.0.0.1:3000
 npm install --no-save --ignore-scripts playwright-core@1.56.1
