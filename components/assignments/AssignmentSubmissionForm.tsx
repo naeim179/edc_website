@@ -410,7 +410,9 @@ export default function AssignmentSubmissionForm({
       assignment.maxAttempts;
 
 
+  const [unconfirmed, setUnconfirmed] = useState<{ receipt: string } | null>(null);
   const canEdit =
+    !unconfirmed &&
     !graded &&
     !deadlineClosed &&
     !noAttempts;
@@ -983,222 +985,90 @@ export default function AssignmentSubmissionForm({
   }
 
 
-  async function save() {
-    if (
-      !canSaveDraft
-    ) {
-      return;
-    }
-
-    setBusy(
-      "save"
-    );
-
-    setError("");
-    setMessage("");
-
-    let uploaded:
-      string[] = [];
-
+  async function confirmWrite(pending: { receipt: string }) {
+    // A lost response does not mean the upload is unused. Never delete files
+    // or send another attempt while we cannot determine the committed state.
     try {
-      const built =
-        await buildContent();
-
-      uploaded =
-        built.uploadedPaths;
-
-      const result = await saveAssignmentDraft(
-        assignment.id,
-        built.content
-      );
-      if (!result.success) throw new Error(copy.subscriptionRequired);
-
-      await removeOldObjects();
-
-      const nextFiles =
-        await Promise.all(
-          [
-            ...storedFiles,
-            ...built.newFiles,
-          ].map(
-            addSignedUrl
-          )
-        );
-
-      const nextAudio =
-        await Promise.all(
-          [
-            ...storedAudio,
-            ...built.newAudio,
-          ]
-            .slice(-1)
-            .map(
-              addSignedUrl
-            )
-        );
-
-      setStoredFiles(
-        nextFiles
-      );
-
-      setStoredAudio(
-        nextAudio
-      );
-
-      setPendingFiles(
-        []
-      );
-
-      setRecordedAudio(
-        null
-      );
-
-      setAudioDuration(
-        0
-      );
-
-      if (
-        currentStatus !==
-        "returned"
-      ) {
-        setCurrentStatus(
-          "draft"
-        );
+      const { data, error } = await createClient().from("assignment_submissions")
+        .select("content_json, status, attempt_number")
+        .eq("assignment_id", assignment.id).eq("student_id", studentId).maybeSingle();
+      if (error) throw error;
+      if (data?.content_json?.receipt === pending.receipt) {
+        // A fresh visit also restores signed URLs and authoritative attempt counts.
+        window.location.reload();
+        return;
       }
-
-      setMessage(
-        copy.draftSaved
-      );
-
-      router.refresh();
-    } catch (
-      saveError
-    ) {
-      if (
-        uploaded.length
-      ) {
-        await createClient()
-          .storage
-          .from(
-            "assignment-files"
-          )
-          .remove(
-            uploaded
-          );
+      if (data && (data.attempt_number > currentAttempt || data.status === "graded")) {
+        setError(isArabic ? "تغيّر التسليم. حدّث الصفحة لمراجعة النتيجة." :
+          "The submission changed. Refresh to review the latest result.");
+        setUnconfirmed(pending);
+        return;
       }
-
-      setError(
-        saveError instanceof
-          Error
-          ? saveError.message
-          : copy.saveError
-      );
-    } finally {
-      setBusy(
-        null
-      );
+      setUnconfirmed(null);
+      setError(isArabic ? "لم يتأكد الحفظ. إجابتك باقية هنا، راجعها وحاول مجددًا." :
+        "Save not confirmed. Your answer is still here. Review it and try again.");
+    } catch {
+      setUnconfirmed(pending);
+      setError(isArabic ? "تعذّر تأكيد الحفظ. تحقّق من الحالة عند عودة الاتصال." :
+        "Unable to confirm the save. Check its status when reconnected.");
     }
   }
 
-
-  async function submit() {
-    if (
-      !canEdit
-    ) {
+  async function persist(submit: boolean) {
+    if (busy || (submit ? !canEdit : !canSaveDraft)) return;
+    if (!navigator.onLine) {
+      setError(isArabic ? "أنت غير متصل. إجابتك باقية هنا. حاول بعد عودة الاتصال." :
+        "You are offline. Your answer is still here. Retry when reconnected.");
       return;
     }
-
-    const confirmed =
-      window.confirm(
-        copy.submitConfirm
-      );
-
-    if (!confirmed) {
-      return;
-    }
-
-    setBusy(
-      "submit"
-    );
-
+    if (submit && !window.confirm(copy.submitConfirm)) return;
+    setBusy(submit ? "submit" : "save");
     setError("");
     setMessage("");
-
-    let uploaded:
-      string[] = [];
-
+    let uploaded: string[] = [];
+    let pending: { receipt: string } | null = null;
     try {
-      const built =
-        await buildContent();
-
-      uploaded =
-        built.uploadedPaths;
-
-      // Resolve previews before committing; keep uploaded attachments in local
-      // state so a following resubmission preserves them without a page reload.
+      const built = await buildContent();
+      uploaded = built.uploadedPaths;
       const nextFiles = await Promise.all(built.content.files.map(addSignedUrl));
       const nextAudio = await Promise.all(built.content.audio.map(addSignedUrl));
+      const receipt = crypto.randomUUID();
+      const content = { ...built.content, receipt };
+      pending = { receipt };
+      const result = submit
+        ? await submitAssignment(assignment.id, content)
+        : await saveAssignmentDraft(assignment.id, content);
+      if (!result.success) {
+        pending = null;
+        throw new Error(copy.subscriptionRequired);
+      }
 
-      const result =
-        await submitAssignment(
-          assignment.id,
-          built.content
-        );
-      if (!result.success) throw new Error(copy.subscriptionRequired);
-
-      await removeOldObjects();
-
-      setPendingFiles(
-        []
-      );
-
-      setRecordedAudio(
-        null
-      );
-
+      // From here the new files belong to a confirmed write even if cleanup fails.
+      uploaded = [];
+      pending = null;
+      setPendingFiles([]);
+      setRecordedAudio(null);
       setStoredFiles(nextFiles);
       setStoredAudio(nextAudio);
       setAudioDuration(0);
-
-      setCurrentStatus(
-        result.status
-      );
-
-      setCurrentAttempt(
-        result.attemptNumber
-      );
-
-      setMessage(
-        copy.submittedSuccess
-      );
-
-      router.refresh();
-    } catch (
-      submitError
-    ) {
-      if (
-        uploaded.length
-      ) {
-        await createClient()
-          .storage
-          .from(
-            "assignment-files"
-          )
-          .remove(
-            uploaded
-          );
+      setCurrentStatus(result.status);
+      if ("attemptNumber" in result && typeof result.attemptNumber === "number") {
+        setCurrentAttempt(result.attemptNumber);
       }
-
-      setError(
-        submitError instanceof
-          Error
-          ? submitError.message
-          : copy.submitError
-      );
+      setMessage(submit ? copy.submittedSuccess : copy.draftSaved);
+      await removeOldObjects().catch(() => {});
+      router.refresh();
+    } catch (failure) {
+      if (pending) {
+        await confirmWrite(pending);
+        return;
+      }
+      if (uploaded.length) {
+        await createClient().storage.from("assignment-files").remove(uploaded);
+      }
+      setError(failure instanceof Error ? failure.message : submit ? copy.submitError : copy.saveError);
     } finally {
-      setBusy(
-        null
-      );
+      setBusy(null);
     }
   }
 
@@ -1821,8 +1691,13 @@ export default function AssignmentSubmissionForm({
 
 
         {error && (
-          <div className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-600">
+          <div role="alert" className="rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">
             {error}
+            {unconfirmed && (
+              <button type="button" className="mx-3 underline" onClick={() => void confirmWrite(unconfirmed)}>
+                {isArabic ? "تحقّق من الحالة" : "Check save status"}
+              </button>
+            )}
           </div>
         )}
 
@@ -1844,9 +1719,7 @@ export default function AssignmentSubmissionForm({
             {canSaveDraft && (
               <button
                 type="button"
-                onClick={
-                  save
-                }
+                onClick={() => void persist(false)}
                 disabled={
                   busy !==
                     null ||
@@ -1863,9 +1736,7 @@ export default function AssignmentSubmissionForm({
 
             <button
               type="button"
-              onClick={
-                submit
-              }
+              onClick={() => void persist(true)}
               disabled={
                 busy !==
                   null ||

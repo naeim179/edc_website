@@ -41,11 +41,14 @@ export default function BuyCourseButton({
             watch("orderId" in result ? String(result.orderId) : undefined);
           } else setErrorCode("generic");
         }
-      } catch {
+      } catch (error) {
+        if (error instanceof Error && "digest" in error && String(error.digest).startsWith("NEXT_REDIRECT")) throw error;
         setErrorCode("generic");
+        // A response can be lost after the server has created the order.
+        void check();
       }
     });
-  }, [pending, disabled, courseId, subscriptionMonths, autoRenew, paymentMethod, couponCode, privateBookingId, watch]);
+  }, [pending, disabled, courseId, subscriptionMonths, autoRenew, paymentMethod, couponCode, privateBookingId, watch, check]);
 
   useEffect(() => {
     if (recovery.state === "paid") {

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID, createHmac } from "node:crypto";
+import { resilienceJourneys } from "./resilience.mjs";
 import { chromium } from "playwright-core";
 
 const baseURL = "http://127.0.0.1:3000";
@@ -25,8 +26,8 @@ async function createAccount(name, role, superAdmin = false) {
   return {id: user.id, email};
 }
 const browser = await chromium.launch({channel:"chrome", headless:true});
-async function login(account) {
-  const context = await browser.newContext({baseURL});
+async function login(account, engine = browser, options = {}) {
+  const context = await engine.newContext({baseURL, ...options});
   await context.addCookies([{name:"app-language", value:"en", url:baseURL}]);
   const page = await context.newPage();
   page.setDefaultTimeout(45000);
@@ -259,3 +260,5 @@ try {
 } finally {
   await browser.close();
 }
+
+await resilienceJourneys({db, checked, createAccount, login, button});
