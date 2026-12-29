@@ -410,7 +410,7 @@ export default function AssignmentSubmissionForm({
       assignment.maxAttempts;
 
 
-  const [unconfirmed, setUnconfirmed] = useState<{ receipt: string; submit: boolean } | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState<{ receipt: string } | null>(null);
   const canEdit =
     !unconfirmed &&
     !graded &&
@@ -985,7 +985,7 @@ export default function AssignmentSubmissionForm({
   }
 
 
-  async function confirmWrite(pending: { receipt: string; submit: boolean }) {
+  async function confirmWrite(pending: { receipt: string }) {
     // A lost response does not mean the upload is unused. Never delete files
     // or send another attempt while we cannot determine the committed state.
     try {
@@ -1026,7 +1026,7 @@ export default function AssignmentSubmissionForm({
     setError("");
     setMessage("");
     let uploaded: string[] = [];
-    let pending: { receipt: string; submit: boolean } | null = null;
+    let pending: { receipt: string } | null = null;
     try {
       const built = await buildContent();
       uploaded = built.uploadedPaths;
@@ -1034,7 +1034,7 @@ export default function AssignmentSubmissionForm({
       const nextAudio = await Promise.all(built.content.audio.map(addSignedUrl));
       const receipt = crypto.randomUUID();
       const content = { ...built.content, receipt };
-      pending = { receipt, submit };
+      pending = { receipt };
       const result = submit
         ? await submitAssignment(assignment.id, content)
         : await saveAssignmentDraft(assignment.id, content);
@@ -1052,7 +1052,9 @@ export default function AssignmentSubmissionForm({
       setStoredAudio(nextAudio);
       setAudioDuration(0);
       setCurrentStatus(result.status);
-      if ("attemptNumber" in result) setCurrentAttempt(result.attemptNumber);
+      if ("attemptNumber" in result && typeof result.attemptNumber === "number") {
+        setCurrentAttempt(result.attemptNumber);
+      }
       setMessage(submit ? copy.submittedSuccess : copy.draftSaved);
       await removeOldObjects().catch(() => {});
       router.refresh();
