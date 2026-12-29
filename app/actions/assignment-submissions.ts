@@ -25,6 +25,7 @@ type StoredAudio = StoredFile & {
 };
 
 type SubmissionContent = {
+  receipt?: string;
   text: string;
   links: string[];
   files: StoredFile[];
@@ -224,7 +225,11 @@ function normalizeContent(
     }
   }
 
+  // A correlation ID lets the signed-in student confirm an interrupted write.
+  // Only the database determines the owner, status and attempt number.
+  const receipt = value?.receipt;
   return {
+    ...(typeof receipt === "string" && /^[0-9a-f-]{36}$/i.test(receipt) ? { receipt } : {}),
     text,
     links,
     files,

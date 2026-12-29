@@ -47,6 +47,7 @@ export function useCheckoutRecovery(courseId: string) {
     const onReturn = () => { void check(); };
     window.addEventListener("pageshow", onReturn);
     window.addEventListener("focus", onReturn);
+    window.addEventListener("online", onReturn);
     document.addEventListener("visibilitychange", onReturn);
     const timer = window.setInterval(() => { if (polling.current) void check(); }, 30_000);
     return () => {
@@ -54,6 +55,7 @@ export function useCheckoutRecovery(courseId: string) {
       window.clearInterval(timer);
       window.removeEventListener("pageshow", onReturn);
       window.removeEventListener("focus", onReturn);
+      window.removeEventListener("online", onReturn);
       document.removeEventListener("visibilitychange", onReturn);
     };
   }, [check]);
