@@ -275,11 +275,11 @@ function getSchedule(
 }
 
 async function savePrivateSlots(
+  db: ReturnType<typeof createAdminClient>,
   courseId: string,
   slots: PrivateSlotInput[]
 ) {
-  const db =
-    createAdminClient();
+
 
   const {
     error: deleteError,
@@ -348,12 +348,12 @@ export async function saveCourse(courseId: string | null, formData: FormData) {
 async function createCourse(
   formData: FormData
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_courses"
   );
 
   const db =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const title = String(
     formData.get("title") ?? ""
@@ -552,6 +552,7 @@ async function createCourse(
       "private"
     ) {
       await savePrivateSlots(
+        db,
         createdCourse.id,
         schedule.privateSlots
       );
@@ -583,12 +584,12 @@ async function createCourse(
 export async function deleteCourse(
   courseId: string
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_courses"
   );
 
   const db =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const { error } =
     await db
@@ -617,12 +618,12 @@ async function updateCourse(
   courseId: string,
   formData: FormData
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_courses"
   );
 
   const db =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const {
     data: existing,
@@ -832,11 +833,13 @@ async function updateCourse(
     "private"
   ) {
     await savePrivateSlots(
+      db,
       courseId,
       schedule.privateSlots
     );
   } else {
     await savePrivateSlots(
+      db,
       courseId,
       []
     );

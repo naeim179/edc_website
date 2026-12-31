@@ -42,6 +42,24 @@ begin
  end loop;
 end $$;
 
+-- Multiple appointments on the same day are separate attendance records.
+do $$ declare
+  monday date:=(now() at time zone 'Asia/Amman')::date;
+  c uuid:='f1000000-0000-4000-8000-000000000001';
+  t uuid:='f0000000-0000-4000-8000-000000000001';
+  s uuid:='f2000000-0000-4000-8000-000000000001';
+begin
+  monday:=monday-((extract(dow from monday)::int+6)%7);
+  update public.enrollments set enrolled_at=now()-interval '10 days' where course_id=c and student_id=s;
+  if not public.mark_course_attendance(t,c,s,monday,'10:00',true)
+    or not public.mark_course_attendance(t,c,s,monday,'14:00',false)
+    or public.mark_course_attendance(t,c,s,monday,'11:00',true)
+    then raise exception 'Private appointment slot rejected'; end if;
+  if (select count(*) from public.lesson_attendance where course_id=c and student_id=s)<>2 then
+    raise exception 'Private appointment attendance mismatch';
+  end if;
+end $$;
+
 insert into storage.objects(bucket_id,name) select 'assignment-files','resources/'||course_id||'/'||id||'/notes.pdf' from assignments where title in ('Personal homework 1','Personal homework 2','Group assignment');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','f2000000-0000-4000-8000-000000000002',true);

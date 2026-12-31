@@ -1,7 +1,8 @@
+import LoadFailure from "@/components/LoadFailure";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import MyCoursesContent from "@/components/MyCoursesContent";
-import { getStudentCourses } from "@/lib/student-courses";
+import { getStudentCoursesSafe } from "@/lib/student-courses";
 import { getUserRole } from "@/lib/auth/get-user-role";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,8 +27,9 @@ export default async function MyCoursesPage() {
     redirect("/");
   }
 
-  const courses = await getStudentCourses(supabase, user.id);
+  const courses = await getStudentCoursesSafe(supabase, user.id);
 
+  if (!courses) return <AppShell><LoadFailure /></AppShell>;
   return (
     <AppShell>
       <MyCoursesContent courses={courses} isAuthenticated={true} />

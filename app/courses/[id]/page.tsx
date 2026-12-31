@@ -1,3 +1,4 @@
+import { lessonPercent } from "@/lib/learning-progress";
 import { notFound } from "next/navigation";
 
 import AppShell from "@/components/AppShell";
@@ -384,16 +385,7 @@ export default async function CourseDetailPage({
   const completedLessons =
     completedLessonIds.length;
 
-  const progressPercent =
-    totalLessons > 0
-      ? Math.round(
-          (
-            completedLessons /
-            totalLessons
-          ) *
-            100
-        )
-      : 0;
+  const progressPercent = lessonPercent(completedLessons, totalLessons);
 
   const paypalAgreement = user && enrollmentId && !course.is_free && paypalConfig("live")
     ? await readLiveAgreement(user.id, id)

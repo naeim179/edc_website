@@ -40,13 +40,13 @@ export async function removeStudentEnrollment(
   | { ok: true }
   | { ok: false; reason: "pending_payment" | "unresolved_paytabs" | "active_paypal" | "not_found" | "failed" }
 > {
-  await requirePermission("manage_students");
+  const actor = await requirePermission("manage_students");
 
   if (!studentId || !enrollmentId) {
     return { ok: false, reason: "not_found" };
   }
 
-  const admin = createAdminClient();
+  const admin = createAdminClient(actor.userId);
   const remove = () => admin.rpc("admin_remove_student_enrollment", {
     p_student_id: studentId,
     p_enrollment_id: enrollmentId,

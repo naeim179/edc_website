@@ -23,19 +23,11 @@ export default async function AdminDashboardPage() {
   };
 
   const supabase = await createClient();
-  const stats = await getAdminDashboardStats(supabase);
+  const stats = await getAdminDashboardStats(supabase, show);
 
   return (
     <AppShell>
-      <AdminDashboardContent
-        show={show}
-        coursesCount={show.courses ? stats.coursesCount : 0}
-        studentsCount={show.students ? stats.studentsCount : 0}
-        enrollmentsCount={show.enrollments ? stats.enrollmentsCount : 0}
-        ordersCount={show.orders ? stats.ordersCount : 0}
-        paidOrdersCount={show.orders ? stats.paidOrdersCount : 0}
-        failedOrdersCount={show.orders ? stats.failedOrdersCount : 0}
-      />
+      <AdminDashboardContent show={show} stats={stats} superAdmin={access.isSuper} />
     </AppShell>
   );
 }

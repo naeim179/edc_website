@@ -91,7 +91,7 @@ export async function createAnnouncement(
   }
 
   const db =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const {
     error,
@@ -123,12 +123,12 @@ export async function setAnnouncementActive(
   announcementId: string,
   isActive: boolean
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_announcements"
   );
 
   const db =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const {
     error,
@@ -162,12 +162,12 @@ export async function setAnnouncementActive(
 export async function deleteAnnouncement(
   announcementId: string
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_announcements"
   );
 
   const db =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const {
     error,

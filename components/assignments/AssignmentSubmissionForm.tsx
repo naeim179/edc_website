@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import {
   useEffect,
+  useEffectEvent,
   useMemo,
   useRef,
   useState,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/supabase/client";
 
 import {
+  autosaveText,
   saveAssignmentDraft,
   submitAssignment,
 } from "@/app/actions/assignment-submissions";
@@ -60,6 +62,7 @@ type Props = {
   studentId: string;
 
   submission: {
+    revision: number;
     status: string | null;
     attemptNumber: number;
     text: string;
@@ -466,6 +469,53 @@ export default function AssignmentSubmissionForm({
     return links;
   }
 
+
+  // Only text and links are saved in the background. A manual save owns
+  // all uploads, removals and final submissions, even on a slow connection.
+  const snapshot = JSON.stringify([text, linksText]);
+  const [saved, setSaved] = useState(snapshot);
+  const [autoState, setAutoState] = useState<"idle" | "saving" | "saved" | "failed" | "stale">("idle");
+  const writing = useRef<Promise<void> | null>(null);
+  const manual = useRef(false);
+  const revision = useRef(submission.revision);
+  const dirty = snapshot !== saved;
+  const autosave = useEffectEvent(async () => {
+    if (!dirty || !canSaveDraft || autoState === "stale" || busy || manual.current || writing.current) return;
+    setAutoState("saving");
+    writing.current = (async () => {
+      try {
+        if (!navigator.onLine) throw new Error();
+        const result = await autosaveText(assignment.id, revision.current, text, parseLinks());
+        if (result === null) {
+          setAutoState("stale");
+          return;
+        }
+        revision.current = result;
+        setSaved(snapshot);
+        setAutoState("saved");
+      } catch {
+        setAutoState("failed");
+      }
+    })();
+    await writing.current;
+    writing.current = null;
+  });
+
+
+  useEffect(() => {
+    if (!canSaveDraft || busy || !dirty) return;
+    const retry = () => void autosave();
+    let timer = window.setTimeout(retry, 1800);
+    const reconnect = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(retry, 1800);
+    };
+    window.addEventListener("online", reconnect);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("online", reconnect);
+    };
+  }, [busy, canSaveDraft, dirty, snapshot, saved]);
 
   function chooseFiles(
     files:
@@ -1022,12 +1072,14 @@ export default function AssignmentSubmissionForm({
       return;
     }
     if (submit && !window.confirm(copy.submitConfirm)) return;
+    manual.current = true;
     setBusy(submit ? "submit" : "save");
     setError("");
     setMessage("");
     let uploaded: string[] = [];
     let pending: { receipt: string } | null = null;
     try {
+      await writing.current;
       const built = await buildContent();
       uploaded = built.uploadedPaths;
       const nextFiles = await Promise.all(built.content.files.map(addSignedUrl));
@@ -1051,6 +1103,9 @@ export default function AssignmentSubmissionForm({
       setStoredFiles(nextFiles);
       setStoredAudio(nextAudio);
       setAudioDuration(0);
+      setSaved(snapshot);
+      revision.current += 1;
+      setAutoState("idle");
       setCurrentStatus(result.status);
       if ("attemptNumber" in result && typeof result.attemptNumber === "number") {
         setCurrentAttempt(result.attemptNumber);
@@ -1068,6 +1123,7 @@ export default function AssignmentSubmissionForm({
       }
       setError(failure instanceof Error ? failure.message : submit ? copy.submitError : copy.saveError);
     } finally {
+      manual.current = false;
       setBusy(null);
     }
   }
@@ -1266,6 +1322,14 @@ export default function AssignmentSubmissionForm({
               copy.answerHint
             }
           </p>
+          {canSaveDraft && <p role="status" className="mt-2 text-sm">
+            {autoState === "saving" ? (isArabic ? "جارٍ حفظ المسودة…" : "Saving draft…")
+              : autoState === "stale" ? (isArabic ? "تغيّرت المسودة أو أُغلق الواجب. انسخ إجابتك وحدّث الصفحة قبل المتابعة." : "Draft changed or closed. Copy your answer and reload before continuing.")
+              : dirty && autoState === "failed" ? (isArabic ? "لم يتم الحفظ التلقائي. راجع الروابط والاتصال واحفظ يدويًا." : "Autosave failed. Check links and connection, then save manually.")
+              : !dirty && autoState === "saved" ? (isArabic ? "تم حفظ النص والروابط تلقائيًا." : "Text and links saved automatically.")
+              : (isArabic ? "يُحفظ النص والروابط تلقائيًا." : "Text and links autosave.")}
+            {" "}{isArabic ? "لحفظ المرفقات اضغط حفظ المسودة." : "Use Save draft for attachments."}
+          </p>}
         </div>
 
 

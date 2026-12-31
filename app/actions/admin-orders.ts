@@ -39,7 +39,7 @@ export async function updateOrderStatus(
   const reviewer = await requireVerifiedSuperAdmin();
 
   const admin =
-    createAdminClient();
+    createAdminClient(reviewer.userId);
 
   if (
     status ===

@@ -1,3 +1,4 @@
+import LoadFailure from "@/components/LoadFailure";
 import AppShell from "@/components/AppShell";
 import TeacherCoursesContent from "@/components/TeacherCoursesContent";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,7 @@ export default async function TeacherCoursesPage() {
 
   const supabase = await createClient();
 
-  const { data: assignments } =
+  const { data: assignments, error } =
     await supabase
       .from("course_instructors")
       .select(`
@@ -54,6 +55,7 @@ export default async function TeacherCoursesPage() {
         user.id
       );
 
+  if (error) return <AppShell><LoadFailure /></AppShell>;
   return (
     <AppShell>
       <TeacherCoursesContent

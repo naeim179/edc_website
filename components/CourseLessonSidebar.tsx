@@ -1,5 +1,6 @@
 "use client";
 
+import { lessonPercent } from "@/lib/learning-progress";
 import Link from "next/link";
 import { useLanguage } from "@/components/LanguageProvider";
 import {
@@ -49,10 +50,7 @@ export default function CourseLessonSidebar({
     completed.has(lesson.id)
   ).length;
 
-  const progress =
-    totalLessons > 0
-      ? Math.round((completedCount / totalLessons) * 100)
-      : 0;
+  const progress = lessonPercent(completedCount, totalLessons);
 
   return (
     <aside

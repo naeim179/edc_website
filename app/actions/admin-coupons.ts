@@ -52,7 +52,7 @@ function parseJordanDateTime(
 export async function createCoupon(
   formData: FormData
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_coupons"
   );
 
@@ -251,7 +251,7 @@ export async function createCoupon(
   }
 
   const admin =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const {
     error,
@@ -319,12 +319,12 @@ export async function toggleCoupon(
   id: string,
   active: boolean
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_coupons"
   );
 
   const admin =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   if (!active) {
     const {
@@ -423,7 +423,7 @@ export async function toggleCoupon(
 export async function deleteCoupon(
   id: string
 ) {
-  await requirePermission(
+  const access = await requirePermission(
     "manage_coupons"
   );
 
@@ -434,7 +434,7 @@ export async function deleteCoupon(
   }
 
   const admin =
-    createAdminClient();
+    createAdminClient(access.userId);
 
   const {
     count: historyCount,

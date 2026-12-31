@@ -250,7 +250,7 @@ export async function createAssignment(
       : null;
 
   const db =
-    createAdminClient();
+    createAdminClient(user.id);
 
   if (formData.get("assignment_type") === "quiz") {
     const reveal = formData.get("quiz_reveal");
@@ -403,7 +403,7 @@ export async function deleteAssignment(
     );
   }
 
-  await requireAssignmentManager(
+  const manager = await requireAssignmentManager(
     assignment.course_id
   );
 
@@ -486,7 +486,7 @@ export async function deleteAssignment(
     error:
       deleteError,
   } =
-    await db
+    await createAdminClient(manager.id)
       .from("assignments")
       .delete()
       .eq(

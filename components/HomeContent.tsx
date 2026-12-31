@@ -1,5 +1,6 @@
 "use client";
 
+import { lessonPercent } from "@/lib/learning-progress";
 import Link from "next/link";
 import SiteFooter from "@/components/SiteFooter";
 import Image from "next/image";
@@ -35,7 +36,7 @@ export default function HomeContent({ isAuthenticated, displayName, stats, conti
 
   const learning = studentCourses.slice(0, 4);
   const totalLessons = studentCourses.reduce((total, course) => total + course.totalLessons, 0);
-  const progress = totalLessons ? Math.round(stats.completedLessons / totalLessons * 100) : 0;
+  const progress = lessonPercent(stats.completedLessons, totalLessons);
   const statItems = [
     { value: stats.enrolled, label: ar ? "دورات مسجّلة" : "Enrolled courses", icon: <BookIcon width={18} height={18} /> },
     { value: stats.completedLessons, label: ar ? "دروس مكتملة" : "Completed lessons", icon: <CheckCircleIcon width={18} height={18} /> },
@@ -73,7 +74,7 @@ export default function HomeContent({ isAuthenticated, displayName, stats, conti
             <section className="yw-welcome-panel">
               <div>
                 <p className="yw-eyebrow">{ar ? "تعلّم على طريقتك" : "Learn your way"}</p>
-                <h2>{isAuthenticated ? (stats.enrolled ? (ar ? "أنجزت دوراتك. ماذا ستتعلّم الآن؟" : "Courses completed. What comes next?") : (ar ? "رحلتك تبدأ بدورة تختارها." : "Your journey starts with a course.") ) : (ar ? "مساحة للتركيز. وفرصة للتقدّم." : "Room to focus. Space to grow.")}</h2>
+                <h2>{isAuthenticated ? (stats.enrolled ? (stats.completedCourses === stats.enrolled ? (ar ? "أنجزت دوراتك. ماذا ستتعلّم الآن؟" : "Courses completed. What comes next?") : (ar ? "راجع دوراتك واشتراكاتك" : "Check your courses and subscriptions")) : (ar ? "رحلتك تبدأ بدورة تختارها." : "Your journey starts with a course.") ) : (ar ? "مساحة للتركيز. وفرصة للتقدّم." : "Room to focus. Space to grow.")}</h2>
                 <p className="yw-muted">{ar ? "استكشف الدورات، تعرّف على محتواها، وابدأ بما يناسب أهدافك." : "Explore the courses, discover their content, and start with what fits your goals."}</p>
                 <Link className="yw-primary-link" href="/courses">{ar ? "اكتشف الدورات" : "Explore courses"}<ArrowIcon width={17} height={17} className="rtl:rotate-180" /></Link>
               </div>

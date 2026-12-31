@@ -195,7 +195,7 @@ export default async function AssignmentPage({
   const { data: assignment, error: assignmentError } = await supabase
     .from("assignments")
     .select(`
-      id, course_id, title, instructions, due_at, max_score, allow_late, max_attempts, is_multiple_choice,
+      id, course_id, title, instructions, due_at, max_score, allow_late, max_attempts, is_multiple_choice, updated_at,
       course:courses(title)
     `)
     .eq("id", id)
@@ -213,7 +213,7 @@ export default async function AssignmentPage({
   const course = Array.isArray(assignment.course) ? assignment.course[0] : assignment.course;
   const submissionResult = await supabase
     .from("assignment_submissions")
-    .select("status, attempt_number, content_json, score, feedback")
+    .select("status, attempt_number, revision, content_json, score, feedback")
     .eq("assignment_id", assignment.id)
     .eq("student_id", user.id)
     .maybeSingle();
@@ -232,7 +232,7 @@ export default async function AssignmentPage({
     const choices = Array.isArray(content.quiz_choices) ? content.quiz_choices.map(Number) : null;
     return (
       <AppShell>
-        <QuizSubmission
+        <QuizSubmission key={assignment.id} version={assignment.updated_at} studentId={user.id}
           assignment={{
             id: assignment.id, title: assignment.title, instructions: assignment.instructions,
             maxScore: Number(assignment.max_score), dueAt: assignment.due_at,
@@ -304,7 +304,7 @@ export default async function AssignmentPage({
 
   return (
     <AppShell>
-      <AssignmentSubmissionForm
+      <AssignmentSubmissionForm key={assignment.id}
         studentId={
           user.id
         }
@@ -339,6 +339,7 @@ export default async function AssignmentPage({
             assignment.max_attempts,
         }}
         submission={{
+          revision: Number(submissionResult.data?.revision ?? 0),
           status:
             submissionResult.data
               ?.status ??
