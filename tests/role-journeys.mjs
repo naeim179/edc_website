@@ -111,7 +111,7 @@ async function staffJourney() {
   assert.deepEqual(await profile(candidate), {role:"admin",permissions:["manage_courses"],is_super_admin:false});
   await page.goto("/admin", {waitUntil:"networkidle"});
   await page.getByText(/Including CliQ receipts to review · [1-9]/).waitFor();
-  await page.getByRole("link",{name:"View pending orders"}).click();
+  await page.getByRole("link",{name:"View pending orders",exact:true}).click();
   await page.locator("#order-status").waitFor();
   assert.equal(await page.locator("#order-status").inputValue(),"pending");
   await page.goto("/admin", {waitUntil:"networkidle"});
