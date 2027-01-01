@@ -4,13 +4,14 @@ import { MIN_PASSWORD_LENGTH } from "@/lib/password-policy";
 
 import { revalidatePath } from "next/cache";
 
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, recordAccountChange } from "@/lib/supabase/admin";
 import {
   requirePermission,
   requireSuperAdmin,
 } from "@/lib/auth/admin-access";
 
 async function assertTeacher(
+  actorId: string,
   teacherId: string
 ) {
   if (!teacherId) {
@@ -20,7 +21,7 @@ async function assertTeacher(
   }
 
   const admin =
-    createAdminClient();
+    createAdminClient(actorId);
 
   const {
     data: teacher,
@@ -52,7 +53,7 @@ async function assertTeacher(
 export async function createTeacher(
   formData: FormData
 ) {
-  await requirePermission(
+  const actor = await requirePermission(
     "manage_teachers"
   );
 
@@ -100,7 +101,7 @@ export async function createTeacher(
   }
 
   const admin =
-    createAdminClient();
+    createAdminClient(actor.userId);
 
   const {
     data: createdUser,
@@ -169,12 +170,13 @@ export async function updateTeacherAccount(
   teacherId: string,
   formData: FormData
 ) {
-  await requirePermission(
+  const actor = await requirePermission(
     "manage_teachers"
   );
 
   const admin =
     await assertTeacher(
+      actor.userId,
       teacherId
     );
 
@@ -297,12 +299,13 @@ export async function assignCourseToTeacher(
   teacherId: string,
   formData: FormData
 ) {
-  await requirePermission(
+  const actor = await requirePermission(
     "manage_teachers"
   );
 
   const admin =
     await assertTeacher(
+      actor.userId,
       teacherId
     );
 
@@ -489,12 +492,13 @@ export async function removeCourseFromTeacher(
   teacherId: string,
   assignmentId: string
 ) {
-  await requirePermission(
+  const actor = await requirePermission(
     "manage_teachers"
   );
 
   const admin =
     await assertTeacher(
+      actor.userId,
       teacherId
     );
 
@@ -532,12 +536,13 @@ export async function setTeacherBlocked(
   teacherId: string,
   shouldBlock: boolean
 ) {
-  await requirePermission(
+  const actor = await requirePermission(
     "manage_teachers"
   );
 
   const admin =
     await assertTeacher(
+      actor.userId,
       teacherId
     );
 
@@ -560,6 +565,7 @@ export async function setTeacherBlocked(
     );
   }
 
+  await recordAccountChange(admin, actor.userId, teacherId, shouldBlock ? "block" : "unblock");
   revalidatePath(
     "/admin/teachers"
   );
@@ -582,7 +588,7 @@ export async function deleteTeacherAccount(
   teacherId: string,
   confirmation: string
 ) {
-  await requireSuperAdmin();
+  const actor = await requireSuperAdmin();
 
   if (
     confirmation !==
@@ -595,6 +601,7 @@ export async function deleteTeacherAccount(
 
   const admin =
     await assertTeacher(
+      actor.userId,
       teacherId
     );
 
@@ -611,6 +618,7 @@ export async function deleteTeacherAccount(
     );
   }
 
+  await recordAccountChange(admin, actor.userId, teacherId, "delete");
   revalidatePath(
     "/admin/teachers"
   );

@@ -16,7 +16,7 @@ export async function setAdminPermissions(userId: string, permissions: string[])
   const me = await requireVerifiedSuperAdmin();
   if (userId === me.userId) return { ok: false, error: "self" };
 
-  const { data, error } = await createAdminClient()
+  const { data, error } = await createAdminClient(me.userId)
     .from("profiles")
     .update({ permissions: clean(permissions) })
     .eq("id", userId)
@@ -33,7 +33,7 @@ export async function setAdminPermissions(userId: string, permissions: string[])
 
 export async function promoteToAdmin(email: string, permissions: string[]): Promise<StaffResult> {
   const me = await requireVerifiedSuperAdmin();
-  const db = createAdminClient();
+  const db = createAdminClient(me.userId);
 
   const { data: id } = await db.rpc("find_user_id_by_email", { p_email: email });
   if (!id) return { ok: false, error: "notFound" };
@@ -61,7 +61,7 @@ export async function revokeAdmin(userId: string): Promise<StaffResult> {
   const me = await requireVerifiedSuperAdmin();
   if (userId === me.userId) return { ok: false, error: "self" };
 
-  const { data, error } = await createAdminClient()
+  const { data, error } = await createAdminClient(me.userId)
     .from("profiles")
     .update({ role: "student", permissions: [] })
     .eq("id", userId)

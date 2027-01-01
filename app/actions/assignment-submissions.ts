@@ -296,6 +296,19 @@ function refresh(
 }
 
 
+export async function autosaveText(assignmentId:string, revision:number, text:string, links:string[]) {
+  const access = await getStudentAssignment(assignmentId);
+  if (!access || !Number.isSafeInteger(revision) || revision<0) return null;
+  const {user,admin,assignment} = access;
+  const content = normalizeContent({text,links,files:[],audio:[]}, "");
+  const {data,error} = await admin.rpc("autosave_assignment_text", {
+    p_assignment:assignment.id, p_student:user.id, p_revision:revision,
+    p_text:content.text, p_links:content.links, p_receipt:crypto.randomUUID(),
+  });
+  if (error) throw new Error("Could not save draft");
+  return data === null ? null : Number(data);
+}
+
 export async function saveAssignmentDraft(
   assignmentId: string,
   rawContent: SubmissionContent

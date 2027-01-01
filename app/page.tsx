@@ -1,3 +1,5 @@
+import LoadFailure from "@/components/LoadFailure";
+import { nextActiveCourse } from "@/lib/learning-progress";
 import { redirect } from "next/navigation";
 import AppShell from "@/components/AppShell";
 import HomeContent from "@/components/HomeContent";
@@ -32,7 +34,7 @@ export default async function Home() {
     }
 
     if (role === "teacher") {
-      redirect("/teacher/courses");
+      redirect("/teacher");
     }
 
     displayName =
@@ -40,7 +42,9 @@ export default async function Home() {
       user.email?.split("@")[0] ||
       "";
 
-    studentCourses = await getStudentCoursesSafe(supabase, user.id);
+    const mine = await getStudentCoursesSafe(supabase, user.id);
+    if (!mine) return <AppShell><LoadFailure /></AppShell>;
+    studentCourses = mine;
   }
 
   const courses = await fetchCatalogCourses(
@@ -49,13 +53,7 @@ export default async function Home() {
     { limit: 6 }
   );
 
-  // أول دورة قيد التعلم، وإلا أول دورة لم تبدأ بعد
-  const continueCourse =
-    studentCourses.find(
-      (course) => course.progress > 0 && course.progress < 100
-    ) ??
-    studentCourses.find((course) => course.progress < 100) ??
-    null;
+  const continueCourse = nextActiveCourse(studentCourses);
 
   const stats = {
     enrolled: studentCourses.length,

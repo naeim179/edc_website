@@ -1,5 +1,6 @@
 "use client";
 
+import { lessonPercent } from "@/lib/learning-progress";
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -636,14 +637,7 @@ export default function AdminStudentDetailContent({
           </p>
 
           <p className="mt-2 text-3xl font-bold">
-            {totalLessons > 0
-              ? Math.round(
-                  (
-                    totalCompleted /
-                    totalLessons
-                  ) * 100
-                )
-              : 0}
+            {lessonPercent(totalCompleted,totalLessons)}
             %
           </p>
         </div>
@@ -716,19 +710,7 @@ export default function AdminStudentDetailContent({
                     enrollment
                   );
 
-                const percentage =
-                  enrollment.totalLessons >
-                  0
-                    ? Math.min(
-                        100,
-                        Math.round(
-                          (
-                            enrollment.completedLessons /
-                            enrollment.totalLessons
-                          ) * 100
-                        )
-                      )
-                    : 0;
+                const percentage = lessonPercent(enrollment.completedLessons,enrollment.totalLessons);
 
                 return (
                   <article

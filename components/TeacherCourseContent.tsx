@@ -62,6 +62,7 @@ export default function TeacherCourseContent({
       </div>
 
 
+      <Link href={`/teacher/courses/${id}/attendance`} className="inline-block rounded-xl border px-5 py-3 font-bold me-2">{language === "ar" ? "سجل الحضور" : "Attendance"}</Link>
       <Link href={`/teacher/courses/${id}/students`} className="inline-block rounded-xl border px-5 py-3 font-bold">{language === "ar" ? "الطلاب والمواعيد والواجبات" : "Students, schedules and assignments"}</Link>
       <div className="grid md:grid-cols-3 gap-4">
 

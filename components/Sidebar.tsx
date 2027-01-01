@@ -173,9 +173,15 @@ export default function Sidebar({
     : isTeacher
     ? [
         {
-          href: "/teacher/courses",
+          href: "/teacher",
+          exact: true,
           label: text.teacherDashboard,
           icon: <DashboardIcon />,
+        },
+        {
+          href: "/teacher/courses",
+          label: t.teacher.myCourses,
+          icon: <CapIcon />,
         },
         {
           href: "/teacher/assignments",

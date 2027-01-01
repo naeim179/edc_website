@@ -70,6 +70,10 @@ async function staffJourney() {
   const root = await createAccount("journeyroot", "admin", true);
   const peer = await createAccount("journeypeer", "admin", true);
   const candidate = await createAccount("journeystaff", "student");
+  const fixtureCourse = randomUUID();
+  await checked(db.from("courses").insert({id:fixtureCourse,title:"Pending test order",course_type:"group",is_free:false,price:20,is_published:true}));
+  await checked(db.from("orders").insert({course_id:fixtureCourse,user_id:candidate.id,amount:20,currency:"USD",
+    status:"pending",payment_method:"cliq",source:"manual",subscription_months:1,payment_proof:"fixtures/receipt.png"}));
   const page = await login(root);
   const add = async (email) => {
     await page.fill('input[type="email"]', email);
@@ -105,7 +109,21 @@ async function staffJourney() {
     await row.locator('button[aria-expanded="true"]').waitFor();
   }
   assert.deepEqual(await profile(candidate), {role:"admin",permissions:["manage_courses"],is_super_admin:false});
+  await page.goto("/admin", {waitUntil:"networkidle"});
+  await page.getByText(/Including CliQ receipts to review · [1-9]/).waitFor();
+  await page.getByRole("link",{name:"View pending orders",exact:true}).click();
+  await page.locator("#order-status").waitFor();
+  assert.equal(await page.locator("#order-status").inputValue(),"pending");
+  await page.goto("/admin", {waitUntil:"networkidle"});
+  await page.getByRole("link",{name:"Admin activity",exact:true}).click();
+  await page.locator("article").filter({hasText:candidate.id}).filter({hasText:"Granted admin access"}).first().waitFor();
+  assert.equal((await checked(db.from("admin_activity").select("actor_id")
+    .eq("target_id",candidate.id).eq("operation","grant").single())).actor_id,root.id);
   const staff = await login(candidate);
+  await staff.goto("/admin/activity");
+  await staff.waitForURL("**/admin");
+  assert.equal(await staff.locator('a[href="/admin/activity"],a[href="/admin/orders?status=pending"]').count(),0);
+  await staff.locator('main a[href="/admin/courses"]').first().waitFor();
   await staff.goto("/admin/courses");
   await staff.locator("h1").first().waitFor();
   assert.equal(new URL(staff.url()).pathname, "/admin/courses");
@@ -135,6 +153,9 @@ async function staffJourney() {
   assert.deepEqual(await profile(candidate), {role:"student",permissions:[],is_super_admin:false});
   await staff.goto("/admin/students");
   await staff.waitForURL(url => !url.pathname.startsWith("/admin"));
+  const trail=await checked(db.from("admin_activity").select("operation").eq("actor_id",root.id)
+    .eq("target_id",candidate.id).order("occurred_at"));
+  assert.deepEqual(trail.map(a=>a.operation),["grant","edit","revoke"]);
   console.log("Verified super admin, protected accounts, grant, edit, scoped access and revocation");
 }
 
@@ -167,12 +188,45 @@ async function gradingJourney() {
     assignment_id, student_id:student.id, status,
     submitted_at:status === "draft" ? null : new Date().toISOString(),
   }))));
+  const today = new Intl.DateTimeFormat("sv-SE", {timeZone:"Asia/Amman"}).format(new Date());
+  await checked(db.from("courses").update({group_day_of_week:new Date(today+"T00:00:00Z").getUTCDay(),
+    group_start_time:"09:00",group_end_time:"10:00"}).eq("id",course));
+  const quiz = await checked(db.rpc("create_multiple_choice_assignment", {
+    p_course_id:course,p_teacher_id:teacher.id,p_target_student_id:null,p_title:"Quick check",
+    p_instructions:"One choice",p_due_at:null,p_max_score:10,p_reveal_mode:"after_submit",
+    p_questions:[{prompt:"Choose A",options:["A","B","C","D"],correct:0}],
+  }));
+  const section = randomUUID(), lesson = randomUUID();
+  await checked(db.from("sections").insert({id:section,course_id:course,title:"Getting started",order_index:1}));
+  await checked(db.from("lessons").insert({id:lesson,section_id:section,title:"First lesson",order_index:1}));
   const learner = await login(student);
+  await learner.goto("/",{waitUntil:"networkidle"});
+  const resume = learner.locator(".yw-continue a");
+  await resume.waitFor();
+  assert.equal(await resume.getAttribute("href"),"/courses/"+course+"/lessons/"+lesson);
   const queue = "/teacher/assignment-submissions";
   await learner.goto(queue);
   await learner.waitForURL(url => !url.pathname.startsWith("/teacher"));
+  await learner.goto("/teacher/courses/"+course+"/attendance");
+  await learner.waitForURL(url=>!url.pathname.startsWith("/teacher"));
+  await learner.goto("/assignments/"+quiz,{waitUntil:"networkidle"});
+  const answer=learner.locator('input[name="quiz-0"][value="0"]');
+  await answer.check();
+  await learner.reload({waitUntil:"networkidle"});
+  assert.ok(await answer.isChecked());
+  assert.deepEqual(await checked(db.from("assignment_submissions").select("id").eq("assignment_id",quiz)),[]);
+  await button(learner,"Submit assignment").click();
+  await learner.getByText(/Your score 10 ?\/ ?10/).waitFor();
+  await learner.getByText("Correct answer",{exact:true}).waitFor();
+  assert.equal((await checked(db.from("assignment_submissions").select("attempt_number")
+    .eq("assignment_id",quiz).single())).attempt_number,1);
   await learner.goto("/assignments/" + assignment, {waitUntil:"networkidle"});
   await learner.locator("textarea").first().fill("My short paragraph");
+  await learner.getByText(/Text and links saved automatically/).waitFor();
+  assert.deepEqual(await checked(db.from("assignment_submissions").select("status,attempt_number")
+    .eq("assignment_id",assignment).single()),{status:"draft",attempt_number:0});
+  await learner.reload({waitUntil:"networkidle"});
+  assert.equal(await learner.locator("textarea").first().inputValue(),"My short paragraph");
   learner.once("dialog", dialog => dialog.accept());
   await button(learner, "Submit Assignment").click();
   await learner.getByText("Assignment submitted successfully.", {exact:true}).waitFor();
@@ -181,6 +235,20 @@ async function gradingJourney() {
   console.log("Student submitted once and cannot open the grading queue");
 
   const reviewer = await login(teacher);
+  await reviewer.goto("/teacher", {waitUntil:"networkidle"});
+  await reviewer.getByRole("heading",{name:/Awaiting grading · 2/}).waitFor();
+  await reviewer.getByRole("link",{name:/Take attendance/}).click();
+  await button(reviewer,"Present").click();
+  await reviewer.locator('button[aria-pressed="true"]').filter({hasText:"Present"}).waitFor();
+  await button(reviewer,"Absent").click();
+  await reviewer.locator('button[aria-pressed="true"]').filter({hasText:"Absent"}).waitFor();
+  await reviewer.reload({waitUntil:"networkidle"});
+  assert.equal(await button(reviewer,"Absent").getAttribute("aria-pressed"),"true");
+  assert.deepEqual(await checked(db.from("lesson_attendance").select("present,teacher_id")
+    .eq("course_id",course).eq("student_id",student.id)),[{present:false,teacher_id:teacher.id}]);
+  await reviewer.goto("/teacher/courses/"+hidden+"/attendance",{waitUntil:"networkidle"});
+  assert.equal(await button(reviewer,"Present").count(),0);
+  console.log("Saved both student drafts, verified single attempt, teacher dashboard, attendance correction and access");
   await reviewer.goto(queue, {waitUntil: "networkidle"});
   const titles = reviewer.locator("article h2");
   await titles.first().waitFor();
@@ -197,7 +265,7 @@ async function gradingJourney() {
   await titles.first().waitFor();
   assert.deepEqual(await titles.allTextContents(), ["Late report"]);
   await reviewer.getByRole("button", {name:/All assignments/}).click();
-  assert.deepEqual((await titles.allTextContents()).sort(), ["Draft only","Late report","Write a paragraph"]);
+  assert.deepEqual((await titles.allTextContents()).sort(), ["Draft only","Late report","Quick check","Write a paragraph"]);
   // Read feedback on a new visit in the same session. A development server
   // can refresh the old tab when compiling the teacher's review route.
   const result = await studentSession.newPage();

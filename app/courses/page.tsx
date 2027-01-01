@@ -1,3 +1,4 @@
+import LoadFailure from "@/components/LoadFailure";
 import AppShell from "@/components/AppShell";
 import CoursesContent from "@/components/CoursesContent";
 import { catalogItems, loadCoursePage } from "@/lib/course-pages";
@@ -19,6 +20,7 @@ export default async function CoursesPage({
     loadCoursePage(supabase, filters),
     user ? getStudentCoursesSafe(supabase, user.id) : Promise.resolve([]),
   ]);
+  if (!mine) return <AppShell><LoadFailure /></AppShell>;
   return (
     <AppShell>
       <CoursesContent

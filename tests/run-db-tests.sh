@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# Supabase CLI skips files with invalid versions, while psql accepts any filename.
+# Fail before starting Postgres if the two test environments would diverge.
+for migration in supabase/migrations/*.sql; do
+  if [[ ! "${migration##*/}" =~ ^[0-9]{14}_[a-zA-Z0-9_-]+\.sql$ ]]; then
+    echo "Invalid Supabase migration filename: $migration" >&2
+    exit 1
+  fi
+done
 db_container="edc-security-test-$$"
 db_image="${TEST_POSTGRES_IMAGE:-postgres:17}"
 docker_local() {
@@ -58,5 +66,6 @@ psql_local < tests/support-regression.sql
 psql_local < tests/hardening-regression.sql
 psql_local < tests/admin-mfa.sql
 psql_local < tests/assignment-access.sql
+psql_local < tests/role-priorities.sql
 python3 tests/concurrency-races.py "$db_container"
 echo 'All migrations and database security checks passed.'

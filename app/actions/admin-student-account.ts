@@ -7,9 +7,10 @@ import {
   requireSuperAdmin,
 } from "@/lib/auth/admin-access";
 
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, recordAccountChange } from "@/lib/supabase/admin";
 
 async function ensureStudent(
+  actorId: string,
   studentId: string
 ) {
   if (!studentId) {
@@ -19,7 +20,7 @@ async function ensureStudent(
   }
 
   const admin =
-    createAdminClient();
+    createAdminClient(actorId);
 
   const {
     data: student,
@@ -50,12 +51,13 @@ export async function setStudentBlocked(
   studentId: string,
   shouldBlock: boolean
 ) {
-  await requirePermission(
+  const actor = await requirePermission(
     "manage_students"
   );
 
   const admin =
     await ensureStudent(
+      actor.userId,
       studentId
     );
 
@@ -147,6 +149,7 @@ export async function setStudentBlocked(
     );
   }
 
+  await recordAccountChange(admin, actor.userId, studentId, shouldBlock ? "block" : "unblock");
   revalidatePath(
     "/admin/students"
   );
@@ -168,7 +171,7 @@ export async function deleteStudentAccount(
   studentId: string,
   formData: FormData
 ) {
-  await requireSuperAdmin();
+  const actor = await requireSuperAdmin();
 
   const confirmation =
     String(
@@ -187,6 +190,7 @@ export async function deleteStudentAccount(
 
   const admin =
     await ensureStudent(
+      actor.userId,
       studentId
     );
 
@@ -203,6 +207,7 @@ export async function deleteStudentAccount(
     );
   }
 
+  await recordAccountChange(admin, actor.userId, studentId, "delete");
   revalidatePath(
     "/admin/students"
   );

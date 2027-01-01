@@ -1,3 +1,4 @@
+import { lessonPercent } from "@/lib/learning-progress";
 import { getDaysRemaining, isSubscriptionActive } from "@/lib/subscriptions";
 import type { createClient } from "@/lib/supabase/server";
 
@@ -89,7 +90,7 @@ export async function getStudentCourses(
       image: course.image_url,
       totalLessons,
       completedLessons,
-      progress: totalLessons ? Math.round(completedLessons / totalLessons * 100) : 0,
+      progress: lessonPercent(completedLessons, totalLessons),
       nextLessonId: lessons?.next_lesson_id ?? null,
       isFree: Boolean(course.is_free),
       accessActive: Boolean(course.is_free) || isSubscriptionActive(subscription),
@@ -103,7 +104,7 @@ export async function getStudentCourses(
 export async function getStudentCoursesSafe(
   supabase: SupabaseServerClient,
   userId: string
-): Promise<StudentCourse[]> {
+): Promise<StudentCourse[] | null> {
   try {
     return await getStudentCourses(
       supabase,
@@ -111,6 +112,6 @@ export async function getStudentCoursesSafe(
     );
   } catch (error) {
     console.error(error);
-    return [];
+    return null;
   }
 }
